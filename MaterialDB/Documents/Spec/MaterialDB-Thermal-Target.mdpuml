@@ -1,0 +1,53 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 24
+skinparam ranksep 28
+hide empty members
+
+title MaterialDB-Thermal-Target — массивное хранение тепловых свойств
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+abstract class "MaterialDBItem" as Material
+class "SolidMaterialItem" as Solid
+class "LiquidMaterialItem" as Liquid
+class "GasMaterialItem" as Gas
+
+abstract class "PropertyItem" as Table <<details>>
+note bottom of Table
+  [[MaterialDB-Thermal-Target-1.mdpuml Классы хранения]]
+  T; T,p; T,фазы
+end note
+
+class "SolidThermalProperties" as SolidProperties <<details>>
+note bottom of SolidProperties
+  [[MaterialDB-Thermal-Target-2.mdpuml Твёрдый материал]]
+  Теплопроводность: одна или X/Y/Z
+end note
+
+abstract class "FluidThermalProperties" as FluidProperties <<details>>
+note bottom of FluidProperties
+  [[MaterialDB-Thermal-Target-3.mdpuml Жидкость и газ]]
+  Только скалярная теплопроводность
+end note
+
+Material <|-- Solid
+Material <|-- Liquid
+Material <|-- Gas
+Solid --> SolidProperties : владеет
+Liquid --> FluidProperties : LiquidThermalProperties
+Gas --> FluidProperties : GasThermalProperties
+SolidProperties ..> Table : фазовые или T
+FluidProperties ..> Table : T,p или явно T
+
+legend bottom
+  Тепловые свойства хранятся в массивах; DataTable из .jsf преобразуется при загрузке.
+  Обзор классов: [[MaterialDB-Spec.md#thermal MaterialDB-Thermal-Storage]].
+  [[MaterialDB-Spec.md#contract Общий контракт PropertyItem]].
+  [[MaterialDB-General-Target.mdpuml Основные свойства материала]].
+  [[MaterialDB-Metallurgy-Target.mdpuml Фазовый состав металла]].
+endlegend
+@enduml

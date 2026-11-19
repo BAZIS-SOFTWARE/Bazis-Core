@@ -1,0 +1,58 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Metallurgy-Target — данные металлургии
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "SolidMaterialItem" as Material <<reference>> {
+  + PhaseProcesses : IReadOnlyList<PhaseProcess>
+}
+class "PhaseComposition" as Composition <<details>>
+class "CrystallizationData" as Crystallization <<details>>
+class "ChemicalData" as Chemical <<reference>>
+class "PhaseProcess" as Process <<details>>
+abstract class "PropertyItem" as Property <<reference>>
+class "TemperatureTableData" as Fraction <<details>>
+class "TemperatureFractionTimeTableData" as Time <<details>>
+class "Solver phase state" as State <<external>>
+class "Consumer algorithm" as Algorithm <<external>>
+
+Material --> Composition : один состав фаз
+Material --> Crystallization : TS и TL
+Material --> Chemical : общий состав
+Material --> Process : PhaseProcesses
+Process ..> Composition : индексы фаз
+Property <|-- Fraction
+Property <|-- Time
+Process ..> Property : Reaction.Data
+Algorithm ..> Process : читает данные реакции
+State ..> Algorithm : доли, T, dt → DeltaPhi
+
+note bottom of Composition
+  [[MaterialDB-Metallurgy-Target-1.mdpuml Фазовый состав и кристаллизация]]
+  Имена и начальные доли фаз хранятся один раз.
+end note
+note bottom of Chemical
+  Химический состав хранится естественным типом
+  в общих данных, не в таблице реакции.
+end note
+note bottom of Process
+  [[MaterialDB-Metallurgy-Target-2.mdpuml Расчёт и состояние Solver]]
+  [[MaterialDB-Process-Target.mdpuml Массивы реакций]]
+  Алгоритм Костинена или Аврами выбирает потребитель.
+  Процесс не содержит модель и не вычисляет DeltaPhi.
+end note
+
+legend bottom
+  DataTable остаётся только на границе импорта и экспорта.
+  [[MaterialDB-Spec.md#metallurgy Описание]] | [[MaterialDB-General-Target.mdpuml Основные свойства]]
+  [[MaterialDB-Thermal-Target.mdpuml Тепловые свойства]] | [[MaterialDB-Mechanical-Target.mdpuml Механические свойства]]
+endlegend
+@enduml

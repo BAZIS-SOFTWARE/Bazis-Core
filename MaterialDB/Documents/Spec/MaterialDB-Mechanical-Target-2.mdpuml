@@ -1,0 +1,53 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+hide empty members
+
+title MaterialDB-Mechanical-Target-2 — прочность и расширение
+caption Проектная модель; описание — MaterialDB-Spec.md, разделы 2–4
+
+class "MetalMechanicalProperties" as Mechanical <<reference>>
+class "MetalStrengthProperties" as Strength {
+  + YieldStrength : PropertyItem
+  + TensileStrength : PropertyItem
+  + HardeningCoefficient : PropertyItem
+}
+abstract class "MetalThermalExpansion" as Expansion
+class "IsotropicMetalThermalExpansion" as Isotropic {
+  + Value : PropertyItem
+}
+class "OrthotropicMetalThermalExpansion" as Orthotropic {
+  + X : PropertyItem
+  + Y : PropertyItem
+  + Z : PropertyItem
+}
+class "PropertyItem" as Item <<reference>>
+
+Mechanical --> Strength
+Mechanical --> Expansion
+Expansion <|-- Isotropic
+Expansion <|-- Orthotropic
+Strength ..> Item : три скалярные записи
+Isotropic ..> Item : одна запись
+Orthotropic ..> Item : три записи
+
+note right of Strength
+  Прочностные характеристики остаются
+  скалярными по направлению.
+  Модель смешения фаз не хранится здесь.
+end note
+note right of Orthotropic
+  ТКЛР X/Y/Z могут иметь разные
+  температурные сетки.
+end note
+
+legend bottom
+  Целевая папка: MaterialDB/MaterialData/Mechanical.
+  [[MaterialDB-Mechanical-Target.mdpuml Обзор]] | [[MaterialDB-Mechanical-Target-1.mdpuml Упругость]] | [[MaterialDB-Thermal-Target-1.mdpuml Таблицы]]
+endlegend
+@enduml

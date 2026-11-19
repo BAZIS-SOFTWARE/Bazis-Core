@@ -1,0 +1,53 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+hide empty members
+
+title MaterialDB-Mechanical-Target-1 — упругость металла
+caption Проектная модель; описание — MaterialDB-Spec.md, разделы 2–4
+
+abstract class "MetalElasticity" as Elasticity
+class "IsotropicMetalElasticity" as Isotropic {
+  + YoungModulus : PropertyItem
+  + PoissonRatio : PropertyItem
+}
+class "OrthotropicMetalElasticity" as Orthotropic {
+  + YoungX : PropertyItem
+  + YoungY : PropertyItem
+  + YoungZ : PropertyItem
+  + ShearXY : PropertyItem
+  + ShearXZ : PropertyItem
+  + ShearYZ : PropertyItem
+  + PoissonXY : PropertyItem
+  + PoissonXZ : PropertyItem
+  + PoissonYZ : PropertyItem
+}
+class "PropertyItem" as Item <<reference>>
+
+Elasticity <|-- Isotropic
+Elasticity <|-- Orthotropic
+Isotropic ..> Item : две записи
+Orthotropic ..> Item : девять записей
+
+note right of Orthotropic
+  Три E без G и коэффициентов Пуассона
+  не задают трёхмерную ортотропную упругость.
+  Обратные коэффициенты Пуассона следуют
+  из условий взаимности.
+end note
+note right of Item
+  [[MaterialDB-Thermal-Target-1.mdpuml Общие классы хранения]]
+  У каждой записи своя сетка температур;
+  порядок фаз берётся из материала.
+end note
+
+legend bottom
+  Целевая папка: MaterialDB/MaterialData/Mechanical.
+  [[MaterialDB-Mechanical-Target.mdpuml Обзор]] | [[MaterialDB-Mechanical-Target-2.mdpuml Прочность и расширение]]
+endlegend
+@enduml

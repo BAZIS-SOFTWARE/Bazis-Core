@@ -1,0 +1,55 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+hide empty members
+
+title MaterialDB-Loading-Target — загрузка jsf
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "MaterialDatabaseLoader" as MaterialsLoader
+class "FunctionDatabaseLoader" as FunctionsLoader
+class "JsfMaterialDatabaseReader" as MaterialsReader
+class "JsfFunctionDatabaseReader" as FunctionsReader
+class "JsfMaterialDatabaseConverter" as MaterialsConverter
+class "JsfFunctionDatabaseConverter" as FunctionsConverter
+class "Jsf material DTO + DataTable" as JsfMaterials <<transient>>
+class "Jsf function DTO + DataTable" as JsfFunctions <<transient>>
+class "MaterialDatabaseBuilder" as MaterialsBuilder
+class "FunctionDatabaseBuilder" as FunctionsBuilder
+class "MaterialDBData" as Materials <<result>>
+class "FunctionDBData" as Functions <<result>>
+abstract class "PropertyItem" as Property <<reference>>
+class "DataItem" as TableItem <<transient>> {
+  + DataTable : DataTable
+}
+
+MaterialsLoader --> MaterialsReader : .jsf
+FunctionsLoader --> FunctionsReader : .jsf
+MaterialsReader --> JsfMaterials : десериализует
+FunctionsReader --> JsfFunctions : десериализует
+JsfMaterials --> MaterialsConverter : после десериализации
+JsfFunctions --> FunctionsConverter : после десериализации
+MaterialsConverter --> MaterialsBuilder : типизированные данные
+FunctionsConverter --> FunctionsBuilder : типизированные данные
+MaterialsBuilder --> Materials : создаёт без DataTable
+FunctionsBuilder --> Functions : создаёт без DataTable
+Materials ..> Property : числовые свойства
+JsfMaterials --> TableItem : табличные записи
+JsfFunctions --> TableItem : табличные записи
+
+note bottom of JsfMaterials
+  Временное представление данных .jsf.
+  После конвертации ссылки на DataTable
+  в новой модели отсутствуют.
+end note
+
+legend bottom
+  Целевые компоненты чтения: MaterialDB/IO/Jsf.
+  [[MaterialDB-Spec.md#loading Описание]] | [[MaterialDB-Spec.md#contract Общий контракт]] | [[MaterialDB-Process-Target.mdpuml Фазовые процессы]]
+endlegend
+@enduml

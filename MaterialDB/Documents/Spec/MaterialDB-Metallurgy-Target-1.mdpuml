@@ -1,0 +1,62 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+hide empty members
+
+title MaterialDB-Metallurgy-Target-1 — состав фаз
+caption Проектная модель; описание — MaterialDB-Spec.md, разделы 1–2
+
+class "SolidMaterialItem" as Material <<reference>>
+class "PhaseComposition" as Composition {
+  + Phases : IReadOnlyList<PhaseDefinition>
+}
+class "PhaseDefinition" as Phase {
+  + Name : string
+  + InitialMassFraction : double
+}
+class "CrystallizationData" as Crystallization {
+  + SolidusTemperature : double
+  + LiquidusTemperature : double
+}
+class "TemperaturePhaseTableData" as Property <<reference>>
+class "PhaseProcess" as Process <<reference>>
+class "HardnessPhaseIndices" as Hardness <<reference>>
+class "Solver phase state" as State <<external>>
+
+Material --> Composition : единственный порядок фаз
+Composition --> Phase : упорядоченные фазы
+Material --> Crystallization : при наличии
+Material --> Process : определения процессов
+Property ..> Composition : ValuesByPhase[i]
+Process ..> Composition : Source/TargetPhaseIndex
+Hardness ..> Composition : индексы фаз модели
+State ..> Composition : начальное состояние
+
+note right of Composition
+  Имена фаз уникальны; начальные доли
+  конечны, в [0,1], сумма равна 1.
+  Текущие доли элемента хранятся в Solver.
+end note
+note right of Crystallization
+  TS < TL; единицы температуры — °C.
+  Старые строки DataTable преобразует загрузчик.
+end note
+note bottom of Process
+  Удаление фазы пересчитывает индексы;
+  процессы с удалённой фазой удаляются.
+end note
+note bottom of Hardness
+  Настройка твёрдости принадлежит материалу;
+  при удалении фазы индексы обновляются.
+end note
+
+legend bottom
+  PhaseComposition, PhaseDefinition и CrystallizationData — рабочие имена целевых типов.
+  [[MaterialDB-Metallurgy-Target.mdpuml Обзор]] | [[MaterialDB-Metallurgy-Target-2.mdpuml Расчёт]] | [[MaterialDB-Thermal-Target-1.mdpuml Общие массивы]]
+endlegend
+@enduml

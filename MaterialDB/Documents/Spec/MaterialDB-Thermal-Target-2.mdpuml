@@ -1,0 +1,57 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 25
+hide empty members
+
+title MaterialDB-Thermal-Target-2 — свойства твёрдого материала
+caption Проектная модель; описание — MaterialDB-Spec.md, раздел 3
+
+class "SolidMaterialItem" as Solid <<reference>>
+class "SolidThermalProperties" as Thermal {
+  + Conductivity : SolidConductivity
+  + HeatCapacity : PropertyItem
+  + Density : PropertyItem
+}
+abstract class "SolidConductivity" as Conductivity
+class "IsotropicSolidConductivity" as Isotropic {
+  + Value : PropertyItem
+}
+class "OrthotropicSolidConductivity" as Orthotropic {
+  + X : PropertyItem
+  + Y : PropertyItem
+  + Z : PropertyItem
+}
+abstract class "PropertyItem" as Property <<reference>>
+class "TemperaturePhaseTableData" as Phase <<reference>>
+
+Solid --> Thermal : владеет
+Thermal --> Conductivity
+Conductivity <|-- Isotropic
+Conductivity <|-- Orthotropic
+Thermal ..> Property : c и плотность
+Isotropic ..> Property : одна запись
+Orthotropic ..> Property : три записи
+Property <|-- Phase
+
+note right of Orthotropic
+  Только диагональные компоненты X/Y/Z.
+  Каждая может иметь свою сетку температур.
+  MaterialModel принадлежит SolidMaterialItem.
+end note
+note right of Phase
+  Количество и порядок серий совпадают
+  с единственным составом фаз материала.
+  Изменение фаз обновляет все серии.
+end note
+
+legend bottom
+  Целевая папка свойств: MaterialDB/MaterialData/Thermal.
+  Для старого твёрдого материала без фаз допустима TemperatureTableData.
+  [[MaterialDB-Thermal-Target.mdpuml Обзор]] | [[MaterialDB-Thermal-Target-1.mdpuml Классы хранения]] | [[MaterialDB-Thermal-Target-3.mdpuml Жидкость и газ]]
+endlegend
+@enduml

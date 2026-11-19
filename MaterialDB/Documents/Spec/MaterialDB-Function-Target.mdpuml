@@ -1,0 +1,68 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Function-Target — база функций на массивах
+caption Проектная схема; описание — MaterialDB-Spec.md
+
+class "FunctionDBData" as Database {
+  + Name : string
+  + this[string] : FunctionItem
+}
+class "FunctionItem" as Function {
+  + Name : string
+  + X_unit : string
+  + Y_unit : string
+  + Units : string
+  + Data : FunctionTableData
+  + GetValue(X) : double
+}
+class "FunctionTableData" as Data {
+  + Arguments : ReadOnlyMemory<double>
+  + Values : ReadOnlyMemory<double>
+}
+class "TableParameter" as Parameter <<Project>> {
+  + Table : FunctionItem
+  + GetValue() : double
+}
+class "JsfFunctionDatabaseReader" as Reader <<boundary>>
+class "JsfFunctionDatabaseConverter" as Converter <<boundary>>
+class "DataItem" as JsfItem <<deserialized>> {
+  + DataTable : DataTable
+}
+
+Database --> Function : именованные записи
+Function --> Data : владеет
+Parameter --> Function : удерживает выбранную функцию
+Reader --> JsfItem : десериализует .jsf
+JsfItem --> Converter : передаёт таблицу
+Converter --> Function : создаёт массивную запись
+
+note bottom of Data
+  Два принадлежащих массива double[].
+  Длина одинакова и не меньше единицы.
+  Одна точка задаёт константу.
+end note
+note bottom of Converter
+  Существующий .jsf: DataTable → массивы.
+  Массивная запись не хранит DataTable.
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]]
+end note
+note bottom of Parameter
+  Значение вычисляет MaterialDB.
+  Project передаёт только аргумент X.
+  Отдельный LinearTable удаляется.
+  [[MaterialDB-Evaluation-Target.mdpuml Расчётный контракт]]
+end note
+
+legend bottom
+  Целевые файлы: MaterialDB/DataItem.cs, MaterialDB/FunctionData/FunctionItem.cs и FunctionTableData.cs.
+  [[MaterialDB-Spec.md#functions Описание]] | [[MaterialDB-Thermal-Target-1.mdpuml Массивные свойства и DataItem]] | [[MaterialDB-Thermal-Target.mdpuml Свойства материалов]]
+endlegend
+@enduml

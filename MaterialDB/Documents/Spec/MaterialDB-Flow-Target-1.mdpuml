@@ -1,0 +1,53 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 24
+hide empty members
+
+title MaterialDB-Flow-Target-1 — хранение динамической вязкости
+caption Проектная модель; описание — MaterialDB-Spec.md, разделы 2–4
+
+class "LiquidHydrodynamicProperties" as LiquidFlow {
+  + DynamicViscosity : PropertyItem
+}
+class "GasDynamicProperties" as GasFlow {
+  + Viscosity : GasViscosity
+}
+abstract class "GasViscosity" as Viscosity
+class "TabulatedGasViscosity" as Tabulated {
+  + Table : PropertyItem
+}
+class "SutherlandGasViscosity" as Sutherland {
+  + Mu0 : double
+  + T0 : double
+  + S : double
+}
+class "PropertyItem" as Item <<reference>>
+
+GasFlow --> Viscosity
+Viscosity <|-- Tabulated
+Viscosity <|-- Sutherland
+LiquidFlow ..> Item : одна запись
+Tabulated ..> Item : одна запись
+
+note right of Item
+  Табличная модель y(T,p).
+  При явной независимости от давления: y(T).
+  [[MaterialDB-Thermal-Target-1.mdpuml Общие классы массивных таблиц]]
+end note
+note right of Sutherland
+  Формула использует T в K.
+  Таблицы и массивов в модели нет.
+  Модель плотности выбирается независимо.
+end note
+
+legend bottom
+  Целевые папки: MaterialDB/MaterialData/Hydrodynamic и GasDynamic.
+  [[MaterialDB-Flow-Target.mdpuml Обзор]] | [[MaterialDB-Spec.md#flow Описание]] | [[MaterialDB-Thermal-Target-3.mdpuml Плотность]]
+  [[MaterialDB-General-Target.mdpuml Основные свойства материала]]
+endlegend
+@enduml

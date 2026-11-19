@@ -1,0 +1,55 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Metallurgy-Target-2 — реакция и состояние расчёта
+caption Проектная граница; описание — MaterialDB-Spec.md, раздел 3
+
+class "SolidMaterialItem" as Material <<reference>> {
+  + PhaseProcesses : IReadOnlyList<PhaseProcess>
+}
+class "PhaseProcess" as Process {
+  + SourcePhaseIndex : int
+  + TargetPhaseIndex : int
+  + Reaction : PropertyItem
+}
+class "TemperatureTableData" as Fraction <<reference>>
+class "TemperatureFractionTimeTableData" as Time <<reference>>
+class "Solver phase state" as State <<external>>
+class "Consumer algorithm" as Algorithm <<external>>
+
+Material --> Process : PhaseProcesses
+Process ..> Fraction : доля(T)
+Process ..> Time : времена(T, уровни)
+Algorithm ..> Process : читает данные реакции
+State ..> Algorithm : доли, T, dt → DeltaPhi
+
+note bottom of Process
+  Процесс не содержит модель и не рассчитывает DeltaPhi.
+  TemperaturePhaseTableData описывает свойства фаз,
+  поэтому не применяется к реакции Аврами.
+  [[MaterialDB-Process-Target.mdpuml Формы массивов реакции]]
+end note
+note bottom of Algorithm
+  Клиент выбирает Костинена или Аврами.
+  Уровни превращения хранятся вместе с временами.
+  Алгоритм вычисляет DeltaPhi по данным процесса.
+end note
+note bottom of State
+  Solver выбирает процессы, добавляет DeltaPhi конечной
+  фазе и вычитает DeltaPhi из исходной в trial;
+  состояние подтверждается после сходимости.
+  Материал не хранит доли элемента.
+end note
+
+legend bottom
+  Расчётная модель не хранится в PhaseProcess.
+  [[MaterialDB-Metallurgy-Target.mdpuml Обзор]] | [[MaterialDB-Metallurgy-Target-1.mdpuml Состав фаз]] | [[MaterialDB-Spec.md#metallurgy Описание]]
+endlegend
+@enduml

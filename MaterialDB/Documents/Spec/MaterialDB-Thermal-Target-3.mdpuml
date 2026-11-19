@@ -1,0 +1,73 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 18
+skinparam ranksep 22
+hide empty members
+
+title MaterialDB-Thermal-Target-3 — свойства жидкости и газа
+caption Проектная модель; описание — MaterialDB-Spec.md, раздел 3
+
+class "LiquidMaterialItem" as Liquid <<reference>>
+class "GasMaterialItem" as Gas <<reference>>
+abstract class "FluidThermalProperties" as Fluid {
+  + Conductivity : PropertyItem
+  + HeatCapacity : PropertyItem
+}
+class "LiquidThermalProperties" as LiquidProperties {
+  + Density : PropertyItem
+  + GetDensity(T) : double
+}
+class "GasThermalProperties" as GasProperties {
+  + Density : GasDensity
+  + GetDensity(T, P) : double
+}
+abstract class "GasDensity" as Density {
+  + GetDensity(T, P) : double
+}
+class "TabulatedGasDensity" as Tabulated {
+  + Table : PropertyItem
+}
+class "IdealGasDensity" as Ideal {
+  + MolarMass : double
+}
+class "TemperaturePressureTableData" as Pressure <<reference>>
+class "TemperatureTableData" as Temperature <<reference>>
+
+Fluid <|-- LiquidProperties
+Fluid <|-- GasProperties
+Liquid --> LiquidProperties : владеет
+Gas --> GasProperties : владеет
+GasProperties --> Density
+Density <|-- Tabulated
+Density <|-- Ideal
+Fluid ..> Pressure : новые λ и c
+LiquidProperties ..> Temperature : плотность ρж(T)
+Tabulated ..> Pressure : плотность ρг(T,p)
+Fluid ..> Temperature : старые λ, c / явно y(T)
+
+note right of LiquidProperties
+  Плотность зависит только от T.
+  Давление для GetDensity не требуется.
+end note
+
+note right of Fluid
+  Теплопроводность только скалярная.
+  У жидкости и газа нет MaterialModel.Orthotropic
+  и направленных записей X/Y/Z.
+end note
+note right of Ideal
+  Таблиц и массивов T,p нет.
+  Плотность вычисляет MaterialDB:
+  rho = p*M/(R*T_K).
+end note
+
+legend bottom
+  Целевая папка свойств: MaterialDB/MaterialData/Thermal.
+  [[MaterialDB-Thermal-Target.mdpuml Обзор]] | [[MaterialDB-Thermal-Target-1.mdpuml Классы хранения]] | [[MaterialDB-Thermal-Target-2.mdpuml Твёрдый материал]]
+  [[MaterialDB-Flow-Target.mdpuml Вязкость жидкости и газа]]
+endlegend
+@enduml

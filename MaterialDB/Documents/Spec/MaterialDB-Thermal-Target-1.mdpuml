@@ -1,0 +1,71 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 20
+skinparam ranksep 25
+hide empty members
+
+title MaterialDB-Thermal-Target-1 — запись и классы хранения
+caption Проектная модель; описание — MaterialDB-Spec.md, раздел 2
+
+class "DataItem" as JsfItem <<deserialized>> {
+  + Name : string
+  + X_unit : string
+  + Y_unit : string
+  + Units : string
+  + DataTable : DataTable
+}
+note right of JsfItem
+  Десериализованные данные .jsf.
+  Целевой файл: MaterialDB/DataItem.cs.
+  Не входит в массивную модель свойств.
+end note
+
+abstract class "PropertyItem" as Table {
+  + Name : string
+  + X_unit : string
+  + Y_unit : string
+  + Units : string
+  + Temperatures : ReadOnlyMemory<double>
+}
+note left of Table
+  Базовая единица хранения данных
+  свойства материала.
+  Целевой файл: MaterialDB/MaterialData/Tables/PropertyItem.cs
+end note
+class "TemperatureTableData" as Temperature {
+  + Values : ReadOnlyMemory<double>
+}
+class "TemperaturePressureTableData" as Pressure {
+  + Pressures : ReadOnlyMemory<double>
+  + ValuesByPressure : IReadOnlyList<ReadOnlyMemory<double>>
+}
+class "TemperaturePhaseTableData" as Phase {
+  + ValuesByPhase : IReadOnlyList<ReadOnlyMemory<double>>
+}
+
+Table <|-- Temperature
+Table <|-- Pressure
+Table <|-- Phase
+
+note right of Pressure
+  ValuesByPressure[j][i] соответствует
+  Pressures[j] и Temperatures[i].
+  Давление — МПа.
+end note
+note right of Phase
+  ValuesByPhase[k][i] соответствует
+  k-й фазе материала и Temperatures[i].
+  Доли и имена фаз здесь не дублируются.
+end note
+
+legend bottom
+  Целевая папка классов таблиц: MaterialDB/MaterialData/Tables.
+  Массивы принадлежат модели; наружу выдаются представления для чтения.
+  [[MaterialDB-Thermal-Target.mdpuml Тепловые свойства]] | [[MaterialDB-Thermal-Target-2.mdpuml Твёрдый материал]] | [[MaterialDB-Thermal-Target-3.mdpuml Жидкость и газ]]
+  [[MaterialDB-Mechanical-Target.mdpuml Механические свойства металла]]
+endlegend
+@enduml

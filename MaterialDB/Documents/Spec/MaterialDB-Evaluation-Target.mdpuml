@@ -1,0 +1,58 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Evaluation-Target — единый расчётный контракт
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "MaterialDBData" as Database <<reference>>
+class "MaterialDBItem" as Material <<reference>>
+class "LiquidThermalProperties" as LiquidThermal {
+  + GetDensity(T) : double
+}
+class "TemperatureTableData" as LiquidDensityTable <<reference>>
+abstract class "GasDensity" as Density {
+  + GetDensity(T, P) : double
+}
+class "TabulatedGasDensity" as TableDensity
+class "IdealGasDensity" as IdealDensity
+class "FunctionDBData" as Functions <<reference>>
+class "FunctionItem" as Function {
+  + GetValue(X) : double
+}
+class "TableParameter" as Parameter <<Project>>
+class "Solver state" as State <<SolverCore>>
+
+Database --> Material : выбирает материал
+Material --> LiquidThermal : жидкость
+LiquidThermal ..> LiquidDensityTable : ρж(T)
+Material --> Density : типизированная модель
+Density <|-- TableDensity
+Density <|-- IdealDensity
+Functions --> Function : выбирает функцию
+Parameter ..> Function : значение по X
+State ..> Material : T, P, доли фаз
+
+note bottom of Density
+  Газовая модель выбрана при загрузке.
+  Таблица ρг(T,p) и идеальный газ используют
+  одинаковый вызов клиента.
+end note
+note bottom of Function
+  Один владелец массивов.
+  Интерполяция находится в MaterialDB.
+  GetValue(X) вычисляет значение по массивам.
+end note
+
+legend bottom
+  Свойства и функции вычисляет MaterialDB; фазовое превращение вычисляет потребитель.
+  Состояние задачи остаётся в Solver.
+  [[MaterialDB-Spec.md#evaluation Описание]] | [[MaterialDB-Spec.md#contract Массивы]] | [[MaterialDB-Function-Target.mdpuml Функции]]
+endlegend
+@enduml

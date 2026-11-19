@@ -1,0 +1,49 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Flow-Target — свойства жидкости и газа
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "LiquidMaterialItem" as Liquid <<reference>>
+class "GasMaterialItem" as Gas <<reference>>
+class "LiquidHydrodynamicProperties" as LiquidFlow <<details>> {
+  + DynamicViscosity : PropertyItem
+}
+class "GasDynamicProperties" as GasFlow <<details>> {
+  + Viscosity : GasViscosity
+}
+abstract class "GasViscosity" as Viscosity <<details>>
+class "LiquidThermalProperties" as LiquidThermal <<reference>>
+class "GasThermalProperties" as GasThermal <<reference>>
+
+Liquid --> LiquidFlow : владеет
+Gas --> GasFlow : владеет
+GasFlow --> Viscosity : один активный вариант
+Liquid --> LiquidThermal : владеет
+Gas --> GasThermal : владеет
+
+note bottom of Viscosity
+  [[MaterialDB-Flow-Target-1.mdpuml Таблица или формула Сазерленда]]
+end note
+note bottom of LiquidFlow
+  [[MaterialDB-Flow-Target-1.mdpuml Таблица вязкости жидкости]]
+end note
+note bottom of GasThermal
+  Плотность принадлежит тепловым свойствам.
+  Сжимаемость и объёмное расширение
+  вычисляются из модели плотности.
+  [[MaterialDB-Thermal-Target-3.mdpuml Плотность жидкости и газа]]
+end note
+
+legend bottom
+  Целевые папки: MaterialDB/MaterialData/Hydrodynamic и GasDynamic.
+  [[MaterialDB-Spec.md#flow Описание]] | [[MaterialDB-Flow-Target-1.mdpuml Классы вязкости]] | [[MaterialDB-Thermal-Target.mdpuml Тепловые свойства]]
+endlegend
+@enduml

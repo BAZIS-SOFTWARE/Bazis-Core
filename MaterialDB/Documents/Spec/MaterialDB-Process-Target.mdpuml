@@ -1,0 +1,64 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Process-Target — фазовые превращения на массивах
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "SolidMaterialItem" as Material <<reference>> {
+  + PhaseProcesses : IReadOnlyList<PhaseProcess>
+}
+class "PhaseProcess" as Process {
+  + SourcePhaseIndex : int
+  + TargetPhaseIndex : int
+  + Reaction : PropertyItem
+}
+abstract class "PropertyItem" as Table <<reference>> {
+  + Temperatures : ReadOnlyMemory<double>
+}
+class "TemperatureTableData" as Fraction {
+  + Values : ReadOnlyMemory<double>
+}
+class "TemperatureFractionTimeTableData" as Time {
+  + ConversionFractions : ReadOnlyMemory<double>
+  + TimesByFraction : IReadOnlyList<ReadOnlyMemory<double>>
+}
+class "TemperaturePhaseTableData" as Phase <<reference>>
+class "Solver / GUI" as Client <<external>>
+
+Material --> Process : PhaseProcesses
+Process --> Table : Reaction
+Table <|-- Fraction
+Table <|-- Time
+Table <|-- Phase
+Client ..> Process : читает данные, выбирает алгоритм
+
+note bottom of Time
+  TimesByFraction[j][i] соответствует
+  ConversionFractions[j] и Temperatures[i].
+  Уровни 0.01/0.99 задаёт клиент;
+  фактические уровни хранятся с кривыми.
+end note
+note bottom of Phase
+  Серии относятся к фазам материала.
+  Для реакции Аврами не используется.
+end note
+note bottom of Process
+  Индексы фаз относятся к одному
+  фазовому составу материала.
+  Модель и вычисление DeltaPhi принадлежат клиенту.
+  Сам процесс не содержит расчётного метода.
+end note
+
+legend bottom
+  Целевые папки: MaterialDB/MaterialData/MetallurgicalData и Tables.
+  [[MaterialDB-Spec.md#process Описание]] | [[MaterialDB-Metallurgy-Target.mdpuml Обзор металлургии]] | [[MaterialDB-Spec.md#contract Общий контракт]]
+  [[MaterialDB-Thermal-Target-1.mdpuml Базовые массивные таблицы]]
+endlegend
+@enduml

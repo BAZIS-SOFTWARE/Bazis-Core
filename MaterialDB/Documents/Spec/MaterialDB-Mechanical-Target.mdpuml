@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 26
+hide empty members
+
+title MaterialDB-Mechanical-Target — механические свойства металла
+caption Проектная модель; описание — MaterialDB-Spec.md
+
+class "SolidMaterialItem" as Material <<reference>>
+class "MetalMechanicalProperties" as Mechanical {
+  + Strength : MetalStrengthProperties
+  + Elasticity : MetalElasticity
+  + ThermalExpansion : MetalThermalExpansion
+}
+class "MetalStrengthProperties" as Strength <<details>>
+abstract class "MetalElasticity" as Elasticity <<details>>
+abstract class "MetalThermalExpansion" as Expansion <<details>>
+abstract class "PropertyItem" as Property <<reference>>
+class "TemperaturePhaseTableData" as Table <<reference>>
+
+Material --> Mechanical : владеет при фазовом металле
+Mechanical --> Strength
+Mechanical --> Elasticity
+Mechanical --> Expansion
+Property <|-- Table
+Strength ..> Table
+Elasticity ..> Table
+Expansion ..> Table
+
+note right of Elasticity
+  [[MaterialDB-Mechanical-Target-1.mdpuml Изотропная и ортотропная упругость]]
+  Полная ортотропия: 9 независимых констант.
+end note
+note bottom of Expansion
+  [[MaterialDB-Mechanical-Target-2.mdpuml Прочность и тепловое расширение]]
+end note
+note bottom of Table
+  [[MaterialDB-Thermal-Target-1.mdpuml Общие классы хранения]]
+  База PropertyItem хранит температурную ось;
+  данные каждой фазы зависят от температуры.
+end note
+
+legend bottom
+  Целевая папка механических свойств: MaterialDB/MaterialData/Mechanical.
+  [[MaterialDB-Spec.md#mechanical Описание]] | [[MaterialDB-Thermal-Target.mdpuml Тепловые свойства]] | [[MaterialDB-Metallurgy-Target.mdpuml Фазовый состав]]
+endlegend
+@enduml
