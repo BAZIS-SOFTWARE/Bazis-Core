@@ -16,7 +16,7 @@ class "SolidMaterialItem" as Material <<reference>> {
 }
 class "PhaseComposition" as Composition <<details>>
 class "CrystallizationData" as Crystallization <<details>>
-class "ChemicalData" as Chemical <<reference>>
+interface "IReadOnlyDictionary<ChemElement, float>" as Chemical <<reference>>
 class "PhaseProcess" as Process <<details>>
 abstract class "PropertyItem" as Property <<reference>>
 class "TemperatureTableData" as Fraction <<details>>

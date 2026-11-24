@@ -1,7 +1,8 @@
 namespace MaterialDB.MaterialData
 {
     /// <summary>
-    /// Индексы фаз «Структуры» для модели твердости Куркина. −1 — фазы нет в материале.
+    /// Редактируемые индексы фаз «Структуры» для модели твердости Куркина.
+    /// В старых записях −1 обозначает отсутствующую фазу.
     /// </summary>
     public sealed class HardnessPhaseIndices
     {
@@ -17,10 +18,10 @@ namespace MaterialDB.MaterialData
             AusteniteIndex = austeniteIndex;
         }
 
-        public int FerriteIndex { get; }
-        public int PerliteIndex { get; }
-        public int BeiniteIndex { get; }
-        public int MartensiteIndex { get; }
-        public int AusteniteIndex { get; }
+        public int FerriteIndex { get; set; }
+        public int PerliteIndex { get; set; }
+        public int BeiniteIndex { get; set; }
+        public int MartensiteIndex { get; set; }
+        public int AusteniteIndex { get; set; }
     }
 }

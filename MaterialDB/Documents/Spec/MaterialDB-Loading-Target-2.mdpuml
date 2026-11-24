@@ -1,0 +1,45 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+hide empty members
+
+title MaterialDB-Loading-Target-2 — обмен двумерной температурной таблицей
+
+package "MaterialDB.IO" {
+  class TemperatureTable2DAdapter {
+    + CreateTable<TState>(property : ITemperatureTable2DSource<TState>) : DataTable
+    + BuildProperty<TProperty>(table : DataTable, createProperty : Func<double[], double[], double[,], TProperty>) : TProperty
+    ~ CreateMatrixTable(temperatures, columnCount, columnKey, getColumnKey, getValue) : DataTable
+    ~ ReadValueColumns(table, out temperatureColumn) : DataColumn[]
+    ~ BuildMatrixProperty<TProperty>(table, temperatureColumn, valueColumns, createProperty) : TProperty
+  }
+}
+
+package "MaterialDB.Properties" {
+  interface "ITemperatureTable2DSource<TState>" as TableSource {
+    ~ Table : TemperatureTable2DProperty<TState>
+  }
+  class GasTable2DProperty
+  class LiquidViscosityTableProperty
+  class "TemperatureTable2DProperty<TState>" as Property {
+    ~ Temperatures : ReadOnlySpan<double>
+    ~ SecondAxis : ReadOnlySpan<double>
+    ~ this[temperatureIndex : int, secondAxisIndex : int] : double
+  }
+}
+
+TemperatureTable2DAdapter ..> TableSource : получает таблицу
+TableSource <|.. GasTable2DProperty
+TableSource <|.. LiquidViscosityTableProperty
+TableSource ..> Property : Table
+GasTable2DProperty *-- Property : давление
+LiquidViscosityTableProperty *-- Property : скорость сдвига
+
+legend bottom
+  Строки соответствуют температурным узлам.
+  Каждый столбец значений хранит числовую координату AxisValue.
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]] | [[MaterialDB-Loading-Target-1.mdpuml Одномерная таблица]] | [[MaterialDB-Loading-Target-4.mdpuml Фазовая таблица]]
+endlegend
+@enduml

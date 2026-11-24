@@ -1,0 +1,28 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+title MaterialDB-Loading-Target-3 — обмен значением константы
+
+package "MaterialDB.IO" {
+  class "ConstantPropertyAdapter<TState>" as Adapter {
+    + CreateTable(property : ConstantProperty<TState>) : DataTable
+    + BuildProperty(table : DataTable) : ConstantProperty<TState>
+  }
+}
+
+package "MaterialDB.Properties" {
+  class "ConstantProperty<TState>" as Property {
+    ~ Value : double
+    + ConstantProperty(value : double)
+  }
+}
+
+Adapter ..> Property : читает и создаёт константу
+
+legend bottom
+  Таблица содержит один столбец Value (double) и одну текущую строку.
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]]
+endlegend
+@enduml

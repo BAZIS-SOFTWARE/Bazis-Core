@@ -2,50 +2,40 @@
 
 namespace MaterialDB.Properties
 {
-    internal class ConstantProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
+    public sealed class ConstantProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
     {
-        private readonly double _value;
+        internal double Value { get; }
 
         public ConstantProperty(double value)
         {
-            _value = value;
+            if (!double.IsFinite(value))
+                throw new ArgumentException("The constant property value must be finite.", nameof(value));
+
+            Value = value;
         }
 
-        public double Evaluate(in TState state) => _value;
+        public double Evaluate(in TState state) => Value;
     }
 
-    public sealed class TemperatureTableProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
+    public sealed class TemperatureTable1DProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
     {
         private readonly double[] _temperatures;
         private readonly double[] _values;
 
-        public TemperatureTableProperty(double[] temperatures, double[] values)
-            : this(temperatures, values, shareValidatedTemperatureAxis: false)
+        internal ReadOnlySpan<double> Temperatures => _temperatures;
+        internal double this[int temperatureIndex] => _values[temperatureIndex];
+
+        public TemperatureTable1DProperty(double[] temperatures, double[] values)
         {
-        }
+            ArgumentNullException.ThrowIfNull(temperatures);
+            ArgumentNullException.ThrowIfNull(values);
 
-        /// <summary>
-        /// Для столбца двумерной таблицы использует уже проверенную ось, принадлежащую таблице.
-        /// </summary>
-        internal TemperatureTableProperty(double[] temperatures, double[] values, bool shareValidatedTemperatureAxis)
-        {
-            if (shareValidatedTemperatureAxis)
-            {
-                _temperatures = temperatures;
-            }
-            else
-            {
-                ArgumentNullException.ThrowIfNull(temperatures);
-                ArgumentNullException.ThrowIfNull(values);
+            if (values.Length != temperatures.Length)
+                throw new ArgumentException("The number of values must match the number of temperatures.", nameof(values));
 
-                if (values.Length != temperatures.Length)
-                    throw new ArgumentException("The number of values must match the number of temperatures.", nameof(values));
-
-                _temperatures = temperatures.ToArray();
-                LinearInterpolation.ValidateAxisNodes(_temperatures, "temperature", nameof(temperatures));
-            }
-
+            _temperatures = LinearInterpolation.CopyValidatedAxis(temperatures, "temperature", nameof(temperatures));
             _values = values.ToArray();
+
             foreach (var value in _values)
             {
                 if (!double.IsFinite(value))
@@ -54,28 +44,29 @@ namespace MaterialDB.Properties
         }
 
         /// <summary>
-        /// Возвращает значение в узле таблицы или линейно интерполирует между соседними узлами.
+        /// Возвращает значение в узле таблицы или интерполирует между соседними узлами.
         /// </summary>
         public double Evaluate(in TState state)
         {
             var temperature = state.Temperature;
-            LinearInterpolation.ValidateCoordinate(_temperatures, temperature, "temperature", nameof(state));
+            var interval = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", nameof(state));
 
-            LinearInterpolation.FindNodes(_temperatures, temperature, out var lower, out var upper);
-            if (lower == upper)
-                return _values[lower];
-
-            return LinearInterpolation.Between(temperature, _temperatures[lower], _temperatures[upper], _values[lower], _values[upper]);
+            return interval.Interpolate(_values[interval.LowerIndex], _values[interval.UpperIndex]);
         }
     }
 
-    internal sealed class TemperatureTable2D<TState> where TState : IMaterialState
+    internal sealed class TemperatureTable2DProperty<TState> where TState : IMaterialState
     {
         private readonly string _secondAxisName;
+        private readonly double[] _temperatures;
         private readonly double[] _secondAxis;
-        private readonly TemperatureTableProperty<TState>[] _columns;
+        private readonly double[,] _values;
 
-        public TemperatureTable2D(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
+        internal ReadOnlySpan<double> Temperatures => _temperatures;
+        internal ReadOnlySpan<double> SecondAxis => _secondAxis;
+        internal double this[int temperatureIndex, int secondAxisIndex] => _values[temperatureIndex, secondAxisIndex];
+
+        public TemperatureTable2DProperty(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(secondAxis, axisParameterName);
@@ -85,22 +76,18 @@ namespace MaterialDB.Properties
                 throw new ArgumentException($"The table dimensions must match the temperature and {secondAxisName} axes.", valuesParameterName);
 
             _secondAxisName = secondAxisName;
-            _secondAxis = secondAxis.ToArray();
-            LinearInterpolation.ValidateAxisNodes(_secondAxis, secondAxisName, axisParameterName);
+            _secondAxis = LinearInterpolation.CopyValidatedAxis(secondAxis, secondAxisName, axisParameterName);
             if (_secondAxis[0] < minimumAxisValue)
                 throw new ArgumentException($"The {secondAxisName} nodes must be at least {minimumAxisValue}.", axisParameterName);
 
-            var sharedTemperatures = temperatures.ToArray();
-            LinearInterpolation.ValidateAxisNodes(sharedTemperatures, "temperature", nameof(temperatures));
+            _temperatures = LinearInterpolation.CopyValidatedAxis(temperatures, "temperature", nameof(temperatures));
 
-            _columns = new TemperatureTableProperty<TState>[_secondAxis.Length];
-            for (var column = 0; column < _secondAxis.Length; column++)
+            _values = new double[_temperatures.Length, _secondAxis.Length];
+            Array.Copy(values, _values, values.Length);
+            foreach (var value in _values)
             {
-                var columnValues = new double[sharedTemperatures.Length];
-                for (var row = 0; row < columnValues.Length; row++)
-                    columnValues[row] = values[row, column];
-
-                _columns[column] = new TemperatureTableProperty<TState>(sharedTemperatures, columnValues, shareValidatedTemperatureAxis: true);
+                if (!double.IsFinite(value))
+                    throw new ArgumentException("Property values must be finite.", valuesParameterName);
             }
         }
 
@@ -109,72 +96,89 @@ namespace MaterialDB.Properties
         /// </summary>
         public double Evaluate(in TState state, double coordinate)
         {
-            LinearInterpolation.ValidateCoordinate(_secondAxis, coordinate, _secondAxisName, nameof(state));
+            var columns = LinearInterpolation.FindInterval(_secondAxis, coordinate, _secondAxisName, nameof(state));
+            var temperature = state.Temperature;
+            var rows = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", nameof(state));
 
-            LinearInterpolation.FindNodes(_secondAxis, coordinate, out var lower, out var upper);
-            if (lower == upper)
-                return _columns[lower].Evaluate(in state);
+            var lowerValue = rows.Interpolate(_values[rows.LowerIndex, columns.LowerIndex], _values[rows.UpperIndex, columns.LowerIndex]);
 
-            var lowerValue = _columns[lower].Evaluate(in state);
-            var upperValue = _columns[upper].Evaluate(in state);
-            return LinearInterpolation.Between(coordinate, _secondAxis[lower], _secondAxis[upper], lowerValue, upperValue);
+            if (columns.LowerIndex == columns.UpperIndex)
+                return lowerValue;
+
+            var upperValue = rows.Interpolate(_values[rows.LowerIndex, columns.UpperIndex], _values[rows.UpperIndex, columns.UpperIndex]);
+
+            return columns.Interpolate(lowerValue, upperValue);
         }
     }
 
     internal static class LinearInterpolation
     {
         /// <summary>
-        /// Проверяет, что на оси есть хотя бы два узла с конечными, строго возрастающими координатами.
+        /// Копирует ось и проверяет число узлов, конечность и порядок координат.
         /// </summary>
-        public static void ValidateAxisNodes(double[] axis, string axisName, string parameterName)
+        public static double[] CopyValidatedAxis(double[] axis, string axisName, string parameterName)
         {
             if (axis.Length < 2)
                 throw new ArgumentException($"The {axisName} axis requires at least two points.", parameterName);
 
-            for (var i = 0; i < axis.Length; i++)
+            var nodes = axis.ToArray();
+            for (var i = 0; i < nodes.Length; i++)
             {
-                if (!double.IsFinite(axis[i]) || (i > 0 && axis[i] <= axis[i - 1]))
+                if (!double.IsFinite(nodes[i]) || (i > 0 && nodes[i] <= nodes[i - 1]))
                     throw new ArgumentException($"The {axisName} nodes must be finite and strictly increasing.", parameterName);
             }
+
+            return nodes;
         }
 
         /// <summary>
-        /// Проверяет, что координата конечна и лежит в диапазоне оси, включая крайние узлы.
+        /// Проверяет диапазон, находит узлы и вычисляет коэффициент интерполяции.
         /// </summary>
-        public static void ValidateCoordinate(double[] axis, double coordinate, string axisName, string parameterName)
+        public static InterpolationInterval FindInterval(double[] axis, double coordinate, string axisName, string parameterName)
         {
             if (!double.IsFinite(coordinate) || coordinate < axis[0] || coordinate > axis[^1])
                 throw new ArgumentOutOfRangeException(parameterName, coordinate, $"The coordinate on the {axisName} axis must be in [{axis[0]}, {axis[^1]}].");
-        }
 
-        /// <summary>
-        /// Находит соседние узлы на возрастающей оси. Координата должна лежать в диапазоне оси.
-        /// При точном совпадении оба индекса указывают на один узел.
-        /// </summary>
-        public static void FindNodes(double[] axis, double coordinate, out int lower, out int upper)
-        {
             var index = Array.BinarySearch(axis, coordinate);
             if (index >= 0)
-            {
-                lower = index;
-                upper = index;
-                return;
-            }
+                return new InterpolationInterval(index, index, 0.0);
 
-            upper = ~index;
-            lower = upper - 1;
+            var upper = ~index;
+            var lower = upper - 1;
+            var lowerCoordinate = axis[lower];
+            var upperCoordinate = axis[upper];
+            var width = upperCoordinate - lowerCoordinate;
+            var fraction = double.IsPositiveInfinity(width)
+                ? (0.5 * coordinate - 0.5 * lowerCoordinate) / (0.5 * upperCoordinate - 0.5 * lowerCoordinate)
+                : (coordinate - lowerCoordinate) / width;
+
+            return new InterpolationInterval(lower, upper, fraction);
+        }
+    }
+
+    internal readonly struct InterpolationInterval
+    {
+        private readonly double _fraction;
+
+        public int LowerIndex { get; }
+        public int UpperIndex { get; }
+
+        public InterpolationInterval(int lowerIndex, int upperIndex, double fraction)
+        {
+            LowerIndex = lowerIndex;
+            UpperIndex = upperIndex;
+            _fraction = fraction;
         }
 
         /// <summary>
-        /// Интерполирует значение между двумя соседними узлами с возрастающими координатами.
+        /// Интерполирует значения в найденных узлах по сохранённому коэффициенту.
         /// </summary>
-        public static double Between(double coordinate, double lowerCoordinate, double upperCoordinate, double lowerValue, double upperValue)
+        public double Interpolate(double lowerValue, double upperValue)
         {
-            var interval = upperCoordinate - lowerCoordinate;
-            var fraction = double.IsPositiveInfinity(interval)
-                ? (0.5 * coordinate - 0.5 * lowerCoordinate) / (0.5 * upperCoordinate - 0.5 * lowerCoordinate)
-                : (coordinate - lowerCoordinate) / interval;
-            return (1.0 - fraction) * lowerValue + fraction * upperValue;
+            if (LowerIndex == UpperIndex)
+                return lowerValue;
+
+            return (1.0 - _fraction) * lowerValue + _fraction * upperValue;
         }
     }
 }

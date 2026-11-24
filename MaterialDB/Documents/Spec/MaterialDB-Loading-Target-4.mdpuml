@@ -1,0 +1,35 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+title MaterialDB-Loading-Target-4 — обмен фазовой температурной таблицей
+
+package "MaterialDB.IO" {
+  class PhaseTemperatureTableAdapter {
+    + CreateTable(property : PhaseTemperatureTableProperty) : DataTable
+    + BuildProperty(table : DataTable) : PhaseTemperatureTableProperty
+  }
+  class TemperatureTable2DAdapter <<reference>> [[MaterialDB-Loading-Target-2.mdpuml]]
+}
+
+package "MaterialDB.Properties" {
+  class PhaseTemperatureTableProperty {
+    + PhaseCount : int
+    ~ Temperatures : ReadOnlySpan<double>
+    ~ this[temperatureIndex : int, phaseIndex : int] : double
+    + PhaseTemperatureTableProperty(temperatures : double[], values : double[,])
+  }
+}
+
+PhaseTemperatureTableAdapter ..> PhaseTemperatureTableProperty : обменивается данными
+PhaseTemperatureTableAdapter *-- TemperatureTable2DAdapter : преобразует матрицу
+
+legend bottom
+  Строки соответствуют общей температурной оси, столбцы — индексам фаз материала.
+  Каждый столбец значений задаёт одну фазу и хранит целочисленный PhaseIndex.
+  Для фазовой компоненты X, Y или Z используется этот же адаптер.
+  В расчётном состоянии сумма фазовых долей равна 1 с допуском 1e-6.
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]] | [[MaterialDB-Loading-Target-2.mdpuml Двумерная таблица]]
+endlegend
+@enduml

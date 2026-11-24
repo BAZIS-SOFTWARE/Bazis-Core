@@ -1,0 +1,156 @@
+using System.Data;
+using MaterialDB.Core;
+using MaterialDB.IO;
+using MaterialDB.Properties;
+
+namespace TestProject_test.MaterialDB
+{
+    [TestClass]
+    public class TestTemperatureTable2DAdapter
+    {
+        private readonly TemperatureTable2DAdapter adapter = new();
+        private readonly Func<double[], double[], double[,], GasTable2DProperty> createGasProperty =
+            (temperatures, pressures, values) => new GasTable2DProperty(temperatures, pressures, values);
+        private readonly Func<double[], double[], double[,], LiquidViscosityTableProperty> createLiquidViscosityProperty =
+            (temperatures, shearRates, values) => new LiquidViscosityTableProperty(temperatures, shearRates, values);
+
+        [TestMethod]
+        public void CreateTableAcceptsBothPropertyTypesThroughSharedInterface()
+        {
+            var temperatures = new[] { 300.0, 400.0 };
+            var pressures = new[] { 100.0, 200.0 };
+            var shearRates = new[] { 0.0, 10.0 };
+            var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
+            var gas = new GasTable2DProperty(temperatures, pressures, values);
+            var liquid = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var sources = new ITemperatureTable2DSource<FluidMaterialState>[] { gas, liquid };
+
+            var gasTable = adapter.CreateTable(sources[0]);
+            var liquidTable = adapter.CreateTable(sources[1]);
+
+            Assert.AreEqual(100.0, gasTable.Columns[1].ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey]);
+            Assert.AreEqual(0.0, liquidTable.Columns[1].ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey]);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void GasPropertyRoundTripPreservesPressureColumnMapping(bool moveTemperatureColumn)
+        {
+            var temperatures = new[] { 300.0, 400.0 };
+            var pressures = new[] { 100.0, 200.0, 400.0 };
+            var values = new[,] { { 1.0, 2.0, 4.0 }, { 3.0, 5.0, 9.0 } };
+            var original = new GasTable2DProperty(temperatures, pressures, values);
+            var table = adapter.CreateTable(original);
+            var temperatureColumn = table.Columns[TemperatureTable2DAdapter.TemperatureColumn]!;
+            var pressureColumn = table.Columns[2];
+
+            Assert.AreEqual(2, table.Rows.Count);
+            Assert.AreEqual(4, table.Columns.Count);
+            Assert.AreEqual(200.0, pressureColumn.ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey]);
+            Assert.AreEqual(400.0, table.Rows[1].Field<double>(temperatureColumn));
+            Assert.AreEqual(5.0, table.Rows[1].Field<double>(pressureColumn));
+
+            if (moveTemperatureColumn)
+                temperatureColumn.SetOrdinal(2);
+
+            table.Rows[1][pressureColumn] = 7.0;
+            var replacement = adapter.BuildProperty(table, createGasProperty);
+            table.Rows[1][pressureColumn] = 11.0;
+
+            var state = new TestFluidState { Temperature = 350.0, Pressure = 300.0 };
+            Assert.AreEqual(5.0, original.Evaluate(state));
+            Assert.AreEqual(5.5, replacement.Evaluate(state));
+        }
+
+        [TestMethod]
+        public void LiquidViscosityUsesEditedShearRate()
+        {
+            var temperatures = new[] { 300.0, 400.0 };
+            var shearRates = new[] { 0.0, 10.0 };
+            var values = new[,] { { 1.0, 3.0 }, { 3.0, 7.0 } };
+            var original = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var table = adapter.CreateTable(original);
+            var shearRateColumn = table.Columns[2];
+
+            Assert.AreEqual(10.0, shearRateColumn.ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey]);
+            shearRateColumn.Caption = "Скорость сдвига";
+            shearRateColumn.ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey] = 20.0;
+            var replacement = adapter.BuildProperty(table, createLiquidViscosityProperty);
+
+            var state = new TestFluidState { Temperature = 350.0, ShearRate = 10.0 };
+            Assert.AreEqual(5.0, original.Evaluate(state));
+            Assert.AreEqual(3.5, replacement.Evaluate(state));
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void BuildPropertyRejectsEmptyCell(bool isTemperature)
+        {
+            var table = CreateGasTable();
+            var column = isTemperature ? table.Columns[0] : table.Columns[1];
+            table.Rows[1][column] = DBNull.Value;
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table, createGasProperty));
+            StringAssert.Contains(exception.Message, "Row 2");
+        }
+
+        [TestMethod]
+        public void BuildPropertyRejectsMissingAxisCoordinate()
+        {
+            var table = CreateGasTable();
+            var column = table.Columns[1];
+            column.ExtendedProperties.Remove(TemperatureTable2DAdapter.AxisValueKey);
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table, createGasProperty));
+            StringAssert.Contains(exception.Message, column.ColumnName);
+        }
+
+        [TestMethod]
+        [DataRow(100.0)]
+        [DataRow(50.0)]
+        public void BuildPropertyRejectsUnorderedPressures(double secondPressure)
+        {
+            var table = CreateGasTable();
+            table.Columns[2].ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey] = secondPressure;
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table, createGasProperty));
+            StringAssert.Contains(exception.Message, "strictly increasing");
+        }
+
+        [TestMethod]
+        public void BuildPropertyRejectsNegativeShearRate()
+        {
+            var temperatures = new[] { 300.0, 400.0 };
+            var shearRates = new[] { 0.0, 10.0 };
+            var values = new[,] { { 1.0, 3.0 }, { 3.0, 7.0 } };
+            var original = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var table = adapter.CreateTable(original);
+            table.Columns[1].ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey] = -1.0;
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table, createLiquidViscosityProperty));
+            Assert.AreEqual("shearRates", exception.ParamName);
+        }
+
+        [TestMethod]
+        public void BuildPropertyRejectsNullFactory()
+        {
+            var table = CreateGasTable();
+
+            var exception = Assert.ThrowsException<ArgumentNullException>(() => adapter.BuildProperty<GasTable2DProperty>(table, null!));
+            Assert.AreEqual("createProperty", exception.ParamName);
+        }
+
+        private DataTable CreateGasTable()
+        {
+            var temperatures = new[] { 300.0, 400.0 };
+            var pressures = new[] { 100.0, 200.0 };
+            var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
+            var property = new GasTable2DProperty(temperatures, pressures, values);
+            return adapter.CreateTable(property);
+        }
+
+        private sealed class TestFluidState : FluidMaterialState { }
+    }
+}

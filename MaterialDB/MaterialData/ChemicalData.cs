@@ -12,6 +12,7 @@ namespace MaterialDB.MaterialData
     /// ChemicalData
     /// </summary>
     [Serializable]
+    [Obsolete("Для задания химического состава используйте словарь Dictionary<ChemElement, float>.")]
     public class ChemicalData : IDictionary<ChemElement, float>
     {
         Dictionary<ChemElement, float> chemicalElements = new Dictionary<ChemElement, float>

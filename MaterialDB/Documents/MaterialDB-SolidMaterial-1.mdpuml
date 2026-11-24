@@ -1,0 +1,47 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+
+title MaterialDB-SolidMaterial-1 — модели пластичности
+
+package "MaterialDB.Properties" {
+  abstract class PlasticityModel {
+    + YieldStrength : PhaseTemperatureTableProperty
+    + EvaluateHardening(in state : MetallMaterialState) : double
+  }
+  abstract class HardeningModel {
+    + HardeningCoefficient : IMaterialProperty<MetallMaterialState>
+    + TensileStrength : IMaterialProperty<MetallMaterialState>
+    + EvaluateHardening(in state : MetallMaterialState) : double
+    # CalculateHardening(yield, slope, tensile, eqEp) : double
+  }
+  class IdealPlasticityModel {
+    + IdealPlasticityModel(yieldStrength)
+    + EvaluateHardening(in state : MetallMaterialState) : double
+  }
+  class LinearHardeningModel {
+    + LinearHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
+    # CalculateHardening(yield, slope, tensile, eqEp) : double
+  }
+  class ExponentialHardeningModel {
+    + ExponentialHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
+    # CalculateHardening(yield, slope, tensile, eqEp) : double
+  }
+}
+
+package "MaterialDB.Core" {
+  abstract class MetallMaterialState {
+    + EquivalentPlasticStrain : double
+  }
+}
+
+PlasticityModel <|-- IdealPlasticityModel
+PlasticityModel <|-- HardeningModel
+HardeningModel <|-- LinearHardeningModel
+HardeningModel <|-- ExponentialHardeningModel
+PlasticityModel ..> MetallMaterialState : EvaluateHardening
+
+legend bottom
+  [[MaterialDB-SolidMaterial.mdpuml Твёрдый материал и его свойства]]
+endlegend
+@enduml

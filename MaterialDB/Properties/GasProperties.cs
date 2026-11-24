@@ -9,19 +9,18 @@ using MaterialDB.MaterialData.Settings;
 namespace MaterialDB.Properties
 {
     // 4. Двумерная таблица с билинейной интерполяцией от (T, P)
-    public sealed class GasTable2DProperty : IMaterialProperty<FluidMaterialState>
+    public sealed class GasTable2DProperty : IMaterialProperty<FluidMaterialState>, ITemperatureTable2DSource<FluidMaterialState>
     {
-        private readonly TemperatureTable2D<FluidMaterialState> _table;
+        private readonly TemperatureTable2DProperty<FluidMaterialState> _table;
 
-        public string Name { get; }
+        TemperatureTable2DProperty<FluidMaterialState> ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
 
         /// <summary>
         /// Строки таблицы соответствуют температурам, столбцы — давлениям.
         /// </summary>
-        public GasTable2DProperty(string name, double[] temperatures, double[] pressures, double[,] values)
+        public GasTable2DProperty(double[] temperatures, double[] pressures, double[,] values)
         {
-            Name = name;
-            _table = new TemperatureTable2D<FluidMaterialState>(temperatures, pressures, values, "pressure", nameof(pressures), nameof(values));
+            _table = new TemperatureTable2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", nameof(pressures), nameof(values));
         }
 
         /// <summary>

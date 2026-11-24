@@ -1,0 +1,119 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+
+title MaterialDB — материалы и свойства твёрдого тела
+
+package "MaterialDB.Core" {
+  abstract class "Material<TState>" as Material {
+    + ChemicalComposition : IReadOnlyDictionary<ChemElement, float>
+    + UpdateChemicalComposition(chemicalComposition)
+  }
+  abstract class FluidMaterial
+  class GasMaterial
+  class LiquidMaterial
+  class SolidMaterial {
+    + ThermalConductivity : OrthotropicProperty<MetallMaterialState>
+    + MechanicalProperties : SolidMechanicalProperties
+    + Phases : IReadOnlyList<PhaseDefinition>
+    + Reactions : IReadOnlyList<MetallurgyReaction>
+    + UseHardnessModel : bool
+    + HardnessModel : HardnessModel?
+    + SolidMaterial(...)
+  }
+  abstract class MetallMaterialState {
+    - _phaseFractions : double[]
+    + PhaseFractions : ReadOnlyMemory<double>
+    + Update(temperature, phaseFractions)
+  }
+  interface "IMaterialProperty<TState>" as Property {
+    + Evaluate(in state : TState) : double
+  }
+}
+
+package "MaterialDB.Properties" {
+  class SolidMechanicalProperties {
+    + YoungModulus : OrthotropicProperty<MetallMaterialState>
+    + PoissonRatio : IMaterialProperty<MetallMaterialState>
+    + ThermalExpansion : OrthotropicProperty<MetallMaterialState>
+    + Plasticity : PlasticityModel?
+    + SolidMechanicalProperties(...)
+  }
+  abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
+  class HardnessModel {
+    + PhaseIndices : HardnessPhaseIndices
+    + HardnessModel(chemicalComposition, phaseCount)
+    + Configure(phaseIndices : HardnessPhaseIndices)
+    + Evaluate(state : MetallMaterialState) : double
+  }
+  class "OrthotropicProperty<TState>" as Orthotropic {
+    + X : IMaterialProperty<TState>
+    + Y : IMaterialProperty<TState>
+    + Z : IMaterialProperty<TState>
+    + OrthotropicProperty(x, y, z)
+  }
+}
+
+package "MaterialDB.MaterialData.MetallurgicalData" {
+  class PhaseDefinition {
+    + Name : string
+    + InitialMassFraction : double
+  }
+}
+
+Material <|-- SolidMaterial : MetallMaterialState
+Material <|-- FluidMaterial : FluidMaterialState
+FluidMaterial <|-- GasMaterial
+FluidMaterial <|-- LiquidMaterial
+SolidMaterial --> Orthotropic : ThermalConductivity
+SolidMaterial --> SolidMechanicalProperties
+SolidMaterial --> "1..*" PhaseDefinition : Phases
+MetallMaterialState ..> PhaseDefinition : начальные доли
+SolidMaterial --> "0..1" HardnessModel
+SolidMechanicalProperties --> Orthotropic
+SolidMechanicalProperties --> Property
+SolidMechanicalProperties --> "0..1" PlasticityModel
+Orthotropic --> Property : X, Y, Z
+
+note bottom of SolidMaterial
+  Параметры конструктора:
+  name, density, specificHeat, thermalConductivity,
+  mechanicalProperties, reactions = null,
+  chemicalComposition = null, useHardnessModel = false,
+  phases = null.
+  Исходный PhaseData копируется в Phases.
+end note
+
+note bottom of MetallMaterialState
+  Точка хранит свой массив долей.
+  Порядок задаётся при создании точки.
+  Update проверяет доли перед записью.
+end note
+
+note top of Material
+  Все материалы принимают пары ChemElement и float.
+  Состав хранится как копия только для чтения.
+  По умолчанию содержание элементов равно нулю.
+  При обновлении проверяется переданный состав.
+end note
+
+note bottom of SolidMechanicalProperties
+  Параметры конструктора:
+  youngModulus, poissonRatio, thermalExpansion,
+  plasticity = null.
+  [[MaterialDB-SolidMaterial-1.mdpuml Модели пластичности]]
+end note
+
+note bottom of Orthotropic
+  На оси X, Y и Z можно передать
+  одно свойство или разные свойства.
+end note
+
+note bottom of HardnessModel
+  Требуется не менее пяти фаз материала.
+  При включении назначаются индексы 0–4.
+  Configure заменяет пять назначений после проверки.
+  Доли назначенных фаз используются без перенормировки.
+  Новый химсостав обновляет модель с теми же назначениями.
+end note
+@enduml

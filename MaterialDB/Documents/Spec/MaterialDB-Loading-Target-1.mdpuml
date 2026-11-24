@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+hide empty members
+
+title MaterialDB-Loading-Target-1 — обмен температурной таблицей
+
+package "MaterialDB.IO" {
+  class "TemperatureTable1DAdapter<TState>" as Adapter {
+    + CreateTable(property : TemperatureTable1DProperty<TState>) : DataTable
+    + BuildProperty(table : DataTable) : TemperatureTable1DProperty<TState>
+  }
+}
+
+package "MaterialDB.Properties" {
+  class "TemperatureTable1DProperty<TState>" as Property {
+    ~ Temperatures : ReadOnlySpan<double>
+    ~ this[temperatureIndex : int] : double
+    + TemperatureTable1DProperty(temperatures : double[], values : double[])
+  }
+}
+
+Adapter ..> Property : читает узлы и создаёт свойство
+
+legend bottom
+  Столбцы DataTable: Temperature (double), Value (double).
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]] | [[MaterialDB-Spec.md#thermal Тепловые свойства]] | [[MaterialDB-Loading-Target-2.mdpuml Двумерная таблица]]
+endlegend
+@enduml

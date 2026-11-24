@@ -51,5 +51,7 @@ end note
 legend bottom
   Целевые компоненты чтения: MaterialDB/IO/Jsf.
   [[MaterialDB-Spec.md#loading Описание]] | [[MaterialDB-Spec.md#contract Общий контракт]] | [[MaterialDB-Process-Target.mdpuml Фазовые процессы]]
+  [[MaterialDB-Loading-Target-1.mdpuml Одномерный адаптер]] | [[MaterialDB-Loading-Target-2.mdpuml Двумерный адаптер]] | [[MaterialDB-Loading-Target-3.mdpuml Адаптер константы]]
+  [[MaterialDB-Loading-Target-4.mdpuml Фазовый адаптер]]
 endlegend
 @enduml
