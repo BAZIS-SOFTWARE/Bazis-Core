@@ -1,6 +1,6 @@
-using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     public sealed class OrthotropicProperty<TState> where TState : IMaterialState
     {

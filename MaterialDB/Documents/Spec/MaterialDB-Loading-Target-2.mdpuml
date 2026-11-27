@@ -17,25 +17,26 @@ package "MaterialDB.IO" {
   }
 }
 
-package "MaterialDB.Properties" {
+package "MaterialDB.MaterialProperties" {
   interface "ITemperatureTable2DSource<TState>" as TableSource {
-    ~ Table : TemperatureTable2DProperty<TState>
+    ~ Table : TemperatureTable2D
   }
   class GasTable2DProperty
   class LiquidViscosityTableProperty
-  class "TemperatureTable2DProperty<TState>" as Property {
+  class TemperatureTable2D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ SecondAxis : ReadOnlySpan<double>
     ~ this[temperatureIndex : int, secondAxisIndex : int] : double
+    + Evaluate(temperature : double, coordinate : double, parameterName : string) : double
   }
 }
 
 TemperatureTable2DAdapter ..> TableSource : получает таблицу
 TableSource <|.. GasTable2DProperty
 TableSource <|.. LiquidViscosityTableProperty
-TableSource ..> Property : Table
-GasTable2DProperty *-- Property : давление
-LiquidViscosityTableProperty *-- Property : скорость сдвига
+TableSource ..> TemperatureTable2D : Table
+GasTable2DProperty *-- TemperatureTable2D : давление
+LiquidViscosityTableProperty *-- TemperatureTable2D : скорость сдвига
 
 legend bottom
   Строки соответствуют температурным узлам.

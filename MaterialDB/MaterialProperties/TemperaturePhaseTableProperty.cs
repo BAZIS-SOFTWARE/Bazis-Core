@@ -1,8 +1,9 @@
 using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
-    public sealed class PhaseTemperatureTableProperty : IMaterialProperty<MetallMaterialState>
+    public sealed class TemperaturePhaseTableProperty : IMaterialProperty<PhaseMaterialState>
     {
         private const double PhaseFractionSumTolerance = 1e-6;
 
@@ -17,7 +18,7 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Задаёт общую температурную ось и матрицу значений в порядке фаз материала.
         /// </summary>
-        public PhaseTemperatureTableProperty(double[] temperatures, double[,] values)
+        public TemperaturePhaseTableProperty(double[] temperatures, double[,] values)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(values);
@@ -40,7 +41,7 @@ namespace MaterialDB.Properties
         /// Интерполирует значения по температуре и вычисляет взвешенную сумму по фазовым долям.
         /// Сумма долей должна быть равна единице в пределах допуска.
         /// </summary>
-        public double Evaluate(in MetallMaterialState state)
+        public double Evaluate(in PhaseMaterialState state)
         {
             ArgumentNullException.ThrowIfNull(state);
             var fractions = state.PhaseFractions.Span;

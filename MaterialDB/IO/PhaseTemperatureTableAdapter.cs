@@ -1,5 +1,5 @@
 using System.Data;
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
 
 namespace MaterialDB.IO;
 
@@ -12,7 +12,7 @@ public sealed class PhaseTemperatureTableAdapter
     /// <summary>
     /// Создаёт таблицу с общей температурной осью и отдельным столбцом для каждой фазы.
     /// </summary>
-    public DataTable CreateTable(PhaseTemperatureTableProperty property)
+    public DataTable CreateTable(TemperaturePhaseTableProperty property)
     {
         ArgumentNullException.ThrowIfNull(property);
 
@@ -25,7 +25,7 @@ public sealed class PhaseTemperatureTableAdapter
     /// Восстанавливает свойство, определяя число фаз по столбцам значений и порядок фаз по их индексам.
     /// </summary>
     /// <param name="table">Таблица с температурными узлами и фазовыми значениями.</param>
-    public PhaseTemperatureTableProperty BuildProperty(DataTable table)
+    public TemperaturePhaseTableProperty BuildProperty(DataTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
 
@@ -46,6 +46,6 @@ public sealed class PhaseTemperatureTableAdapter
             phaseColumns[phaseIndex] = column;
         }
 
-        return matrixAdapter.BuildMatrixProperty(table, temperatureColumn, phaseColumns, (temperatures, values) => new PhaseTemperatureTableProperty(temperatures, values));
+        return matrixAdapter.BuildMatrixProperty(table, temperatureColumn, phaseColumns, (temperatures, values) => new TemperaturePhaseTableProperty(temperatures, values));
     }
 }

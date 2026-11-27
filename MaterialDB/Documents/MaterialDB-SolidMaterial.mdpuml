@@ -13,7 +13,7 @@ package "MaterialDB.Core" {
   class GasMaterial
   class LiquidMaterial
   class SolidMaterial {
-    + ThermalConductivity : OrthotropicProperty<MetallMaterialState>
+    + ThermalConductivity : OrthotropicProperty<PhaseMaterialState>
     + MechanicalProperties : SolidMechanicalProperties
     + Phases : IReadOnlyList<PhaseDefinition>
     + Reactions : IReadOnlyList<MetallurgyReaction>
@@ -21,30 +21,46 @@ package "MaterialDB.Core" {
     + HardnessModel : HardnessModel?
     + SolidMaterial(...)
   }
-  abstract class MetallMaterialState {
+}
+
+package "MaterialDB.State" {
+  interface IMaterialState {
+    + Temperature : double [get, set]
+  }
+  abstract class MaterialState
+  abstract class FluidMaterialState
+  abstract class PhaseMaterialState {
     - _phaseFractions : double[]
     + PhaseFractions : ReadOnlyMemory<double>
-    + Update(temperature, phaseFractions)
+    + Update(phaseFractions : ReadOnlySpan<double>)
   }
-  interface "IMaterialProperty<TState>" as Property {
-    + Evaluate(in state : TState) : double
+  class TermalSolidMaterialState {
+    + HeatingRate : double [get, set]
   }
 }
 
-package "MaterialDB.Properties" {
-  class SolidMechanicalProperties {
-    + YoungModulus : OrthotropicProperty<MetallMaterialState>
-    + PoissonRatio : IMaterialProperty<MetallMaterialState>
-    + ThermalExpansion : OrthotropicProperty<MetallMaterialState>
-    + Plasticity : PlasticityModel?
-    + SolidMechanicalProperties(...)
+package "MaterialDB.MaterialProperties" {
+  interface "IMaterialProperty<TState>" as Property {
+    + Evaluate(in state : TState) : double
+  }
+  abstract class SolidMechanicalProperties
+  class ElasticSolidMechanicalProperties {
+    + YoungModulus : OrthotropicProperty<PhaseMaterialState>
+    + PoissonRatio : IMaterialProperty<PhaseMaterialState>
+    + ThermalExpansion : OrthotropicProperty<PhaseMaterialState>
+    + ElasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion)
+  }
+  class ElastoPlasticSolidMechanicalProperties {
+    + Plasticity : PlasticityModel
+    + ElastoPlasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, yieldStrength)
+    + ElastoPlasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, plasticity)
   }
   abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
   class HardnessModel {
     + PhaseIndices : HardnessPhaseIndices
     + HardnessModel(chemicalComposition, phaseCount)
     + Configure(phaseIndices : HardnessPhaseIndices)
-    + Evaluate(state : MetallMaterialState) : double
+    + Evaluate(state : PhaseMaterialState) : double
   }
   class "OrthotropicProperty<TState>" as Orthotropic {
     + X : IMaterialProperty<TState>
@@ -61,18 +77,24 @@ package "MaterialDB.MaterialData.MetallurgicalData" {
   }
 }
 
-Material <|-- SolidMaterial : MetallMaterialState
+Material <|-- SolidMaterial : PhaseMaterialState
 Material <|-- FluidMaterial : FluidMaterialState
 FluidMaterial <|-- GasMaterial
 FluidMaterial <|-- LiquidMaterial
 SolidMaterial --> Orthotropic : ThermalConductivity
 SolidMaterial --> SolidMechanicalProperties
 SolidMaterial --> "1..*" PhaseDefinition : Phases
-MetallMaterialState ..> PhaseDefinition : начальные доли
+IMaterialState <|.. MaterialState
+MaterialState <|-- FluidMaterialState
+MaterialState <|-- PhaseMaterialState
+PhaseMaterialState <|-- TermalSolidMaterialState
+PhaseMaterialState ..> PhaseDefinition : начальные доли
 SolidMaterial --> "0..1" HardnessModel
-SolidMechanicalProperties --> Orthotropic
-SolidMechanicalProperties --> Property
-SolidMechanicalProperties --> "0..1" PlasticityModel
+SolidMechanicalProperties <|-- ElasticSolidMechanicalProperties
+ElasticSolidMechanicalProperties <|-- ElastoPlasticSolidMechanicalProperties
+ElasticSolidMechanicalProperties --> Orthotropic
+ElasticSolidMechanicalProperties --> Property
+ElastoPlasticSolidMechanicalProperties --> "1" PlasticityModel
 Orthotropic --> Property : X, Y, Z
 
 note bottom of SolidMaterial
@@ -84,10 +106,11 @@ note bottom of SolidMaterial
   Исходный PhaseData копируется в Phases.
 end note
 
-note bottom of MetallMaterialState
+note bottom of PhaseMaterialState
   Точка хранит свой массив долей.
   Порядок задаётся при создании точки.
   Update проверяет доли перед записью.
+  [[MaterialDB-SolidMaterial-1.mdpuml Механическое состояние точки]]
 end note
 
 note top of Material
@@ -97,10 +120,9 @@ note top of Material
   При обновлении проверяется переданный состав.
 end note
 
-note bottom of SolidMechanicalProperties
-  Параметры конструктора:
-  youngModulus, poissonRatio, thermalExpansion,
-  plasticity = null.
+note bottom of ElastoPlasticSolidMechanicalProperties
+  Конструктор с таблицей предела текучести
+  создаёт IdealPlasticityModel.
   [[MaterialDB-SolidMaterial-1.mdpuml Модели пластичности]]
 end note
 

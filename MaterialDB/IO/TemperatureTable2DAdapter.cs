@@ -1,6 +1,6 @@
 using System.Data;
-using MaterialDB.Core;
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
+using MaterialDB.State;
 
 namespace MaterialDB.IO;
 

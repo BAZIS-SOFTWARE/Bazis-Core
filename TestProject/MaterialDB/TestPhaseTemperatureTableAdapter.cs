@@ -1,6 +1,6 @@
 using System.Data;
 using MaterialDB.IO;
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
 
 namespace TestProject_test.MaterialDB
 {
@@ -49,7 +49,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 500.0 };
             var values = new[,] { { 10.0 }, { 30.0 } };
-            var original = new PhaseTemperatureTableProperty(temperatures, values);
+            var original = new TemperaturePhaseTableProperty(temperatures, values);
             var table = adapter.CreateTable(original);
             var replacement = adapter.BuildProperty(table);
 
@@ -121,11 +121,11 @@ namespace TestProject_test.MaterialDB
             StringAssert.Contains(exception.Message, $"Row 2, column '{column.ColumnName}'");
         }
 
-        private PhaseTemperatureTableProperty CreateProperty()
+        private TemperaturePhaseTableProperty CreateProperty()
         {
             var temperatures = new[] { 300.0, 500.0, 700.0 };
             var values = new[,] { { 10.0, 20.0 }, { 30.0, 60.0 }, { 50.0, 100.0 } };
-            return new PhaseTemperatureTableProperty(temperatures, values);
+            return new TemperaturePhaseTableProperty(temperatures, values);
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     public sealed class ConstantProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
     {
@@ -17,7 +18,7 @@ namespace MaterialDB.Properties
         public double Evaluate(in TState state) => Value;
     }
 
-    public sealed class TemperatureTable1DProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
+    public sealed class TemperatureTable1D
     {
         private readonly double[] _temperatures;
         private readonly double[] _values;
@@ -25,7 +26,7 @@ namespace MaterialDB.Properties
         internal ReadOnlySpan<double> Temperatures => _temperatures;
         internal double this[int temperatureIndex] => _values[temperatureIndex];
 
-        public TemperatureTable1DProperty(double[] temperatures, double[] values)
+        public TemperatureTable1D(double[] temperatures, double[] values)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(values);
@@ -46,16 +47,15 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Возвращает значение в узле таблицы или интерполирует между соседними узлами.
         /// </summary>
-        public double Evaluate(in TState state)
+        public double Evaluate(double temperature)
         {
-            var temperature = state.Temperature;
-            var interval = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", nameof(state));
+            var interval = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", nameof(temperature));
 
             return interval.Interpolate(_values[interval.LowerIndex], _values[interval.UpperIndex]);
         }
     }
 
-    internal sealed class TemperatureTable2DProperty<TState> where TState : IMaterialState
+    internal sealed class TemperatureTable2D
     {
         private readonly string _secondAxisName;
         private readonly double[] _temperatures;
@@ -66,7 +66,7 @@ namespace MaterialDB.Properties
         internal ReadOnlySpan<double> SecondAxis => _secondAxis;
         internal double this[int temperatureIndex, int secondAxisIndex] => _values[temperatureIndex, secondAxisIndex];
 
-        public TemperatureTable2DProperty(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
+        public TemperatureTable2D(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(secondAxis, axisParameterName);
@@ -94,11 +94,10 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Интерполирует по температуре в столбцах, затем по координате второй оси.
         /// </summary>
-        public double Evaluate(in TState state, double coordinate)
+        public double Evaluate(double temperature, double coordinate, string parameterName)
         {
-            var columns = LinearInterpolation.FindInterval(_secondAxis, coordinate, _secondAxisName, nameof(state));
-            var temperature = state.Temperature;
-            var rows = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", nameof(state));
+            var columns = LinearInterpolation.FindInterval(_secondAxis, coordinate, _secondAxisName, parameterName);
+            var rows = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", parameterName);
 
             var lowerValue = rows.Interpolate(_values[rows.LowerIndex, columns.LowerIndex], _values[rows.UpperIndex, columns.LowerIndex]);
 

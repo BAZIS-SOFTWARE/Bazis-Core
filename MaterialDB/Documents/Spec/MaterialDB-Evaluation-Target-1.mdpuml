@@ -1,0 +1,39 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title MaterialDB — вычисление свойства по формуле
+
+interface "IMaterialProperty<TState>" as Property {
+  + Evaluate(in state : TState) : double
+}
+class "CompiledFormulaProperty<TState>" as Formula {
+  + ExpressionText : string
+}
+class "FormulaPropertyFactory" as Factory {
+  + CreateFluidProperty(expression : string, allowShearRate : bool) : CompiledFormulaProperty<FluidMaterialState>
+}
+class "FormulaExpressionValidator" as Validator <<private>> {
+  + Visit(node : Expression) : Expression
+}
+interface "IMaterialState" as State {
+  + Temperature : double
+}
+abstract class "MaterialState" as BaseState
+abstract class "FluidMaterialState" as FluidState {
+  + Pressure : double
+  + ShearRate : double?
+}
+
+Formula ..|> Property
+Factory ..> Formula : создаёт
+Factory ..> Validator : проверяет выражение
+Factory ..> FluidState : T, P, ShearRate
+FluidState --|> BaseState
+BaseState ..|> State
+
+legend bottom
+  [[MaterialDB-Evaluation-Target.mdpuml Общая схема]] | [[MaterialDB-Spec.md#formula-property Контракт формулы]]
+endlegend
+@enduml

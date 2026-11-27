@@ -5,22 +5,23 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using MaterialDB.MaterialData.Settings;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     // 4. Двумерная таблица с билинейной интерполяцией от (T, P)
     public sealed class GasTable2DProperty : IMaterialProperty<FluidMaterialState>, ITemperatureTable2DSource<FluidMaterialState>
     {
-        private readonly TemperatureTable2DProperty<FluidMaterialState> _table;
+        private readonly TemperatureTable2D _table;
 
-        TemperatureTable2DProperty<FluidMaterialState> ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
+        TemperatureTable2D ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
 
         /// <summary>
         /// Строки таблицы соответствуют температурам, столбцы — давлениям.
         /// </summary>
         public GasTable2DProperty(double[] temperatures, double[] pressures, double[,] values)
         {
-            _table = new TemperatureTable2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", nameof(pressures), nameof(values));
+            _table = new TemperatureTable2D(temperatures, pressures, values, "pressure", nameof(pressures), nameof(values));
         }
 
         /// <summary>
@@ -29,7 +30,7 @@ namespace MaterialDB.Properties
         public double Evaluate(in FluidMaterialState state)
         {
             ArgumentNullException.ThrowIfNull(state);
-            return _table.Evaluate(in state, state.Pressure);
+            return _table.Evaluate(state.Temperature, state.Pressure, nameof(state));
         }
     }
 

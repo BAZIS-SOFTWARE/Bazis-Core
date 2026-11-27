@@ -2,22 +2,22 @@
 hide empty members
 skinparam classAttributeIconSize 0
 
-title MaterialDB-SolidMaterial-1 — модели пластичности
+title MaterialDB-SolidMaterial-1 — механическое состояние и модели пластичности
 
-package "MaterialDB.Properties" {
+package "MaterialDB.MaterialProperties" {
   abstract class PlasticityModel {
-    + YieldStrength : PhaseTemperatureTableProperty
-    + EvaluateHardening(in state : MetallMaterialState) : double
+    + YieldStrength : TemperaturePhaseTableProperty
+    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
   }
   abstract class HardeningModel {
-    + HardeningCoefficient : IMaterialProperty<MetallMaterialState>
-    + TensileStrength : IMaterialProperty<MetallMaterialState>
-    + EvaluateHardening(in state : MetallMaterialState) : double
+    + HardeningCoefficient : IMaterialProperty<PhaseMaterialState>
+    + TensileStrength : IMaterialProperty<PhaseMaterialState>
+    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
     # CalculateHardening(yield, slope, tensile, eqEp) : double
   }
   class IdealPlasticityModel {
     + IdealPlasticityModel(yieldStrength)
-    + EvaluateHardening(in state : MetallMaterialState) : double
+    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
   }
   class LinearHardeningModel {
     + LinearHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
@@ -29,9 +29,33 @@ package "MaterialDB.Properties" {
   }
 }
 
+package "MaterialDB.State" {
+  abstract class PhaseMaterialState [[MaterialDB-SolidMaterial.mdpuml]]
+  class ElasticSolidMaterialState {
+    + Strain : StrainTensor
+    + Stress : StressTensor
+    + ThermalStrain : StrainTensor
+  }
+  class ElastoplasticSolidMaterialState {
+    + ElasticStrain : StrainTensor
+    + PlasticCorrection : StrainTensor
+    + CumulativePlasticStrain : double
+  }
+}
+
 package "MaterialDB.Core" {
-  abstract class MetallMaterialState {
-    + EquivalentPlasticStrain : double
+  abstract class Tensor {
+    + XX, YY, ZZ : double
+    + XY, XZ, YZ : double
+    + CalculateMean() : double
+    + {abstract} CalculateIntensity() : double
+    # DeviatoricSquaredNorm : double
+  }
+  class StressTensor {
+    + CalculateIntensity() : double
+  }
+  class StrainTensor {
+    + CalculateIntensity() : double
   }
 }
 
@@ -39,7 +63,14 @@ PlasticityModel <|-- IdealPlasticityModel
 PlasticityModel <|-- HardeningModel
 HardeningModel <|-- LinearHardeningModel
 HardeningModel <|-- ExponentialHardeningModel
-PlasticityModel ..> MetallMaterialState : EvaluateHardening
+PhaseMaterialState <|-- ElasticSolidMaterialState
+ElasticSolidMaterialState <|-- ElastoplasticSolidMaterialState
+Tensor <|-- StressTensor
+Tensor <|-- StrainTensor
+ElasticSolidMaterialState --> StressTensor
+ElasticSolidMaterialState --> StrainTensor
+ElastoplasticSolidMaterialState --> StrainTensor
+PlasticityModel ..> ElastoplasticSolidMaterialState : EvaluateHardening
 
 legend bottom
   [[MaterialDB-SolidMaterial.mdpuml Твёрдый материал и его свойства]]

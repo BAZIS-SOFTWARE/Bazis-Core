@@ -54,5 +54,6 @@ legend bottom
   Свойства и функции вычисляет MaterialDB; фазовое превращение вычисляет потребитель.
   Состояние задачи остаётся в Solver.
   [[MaterialDB-Spec.md#evaluation Описание]] | [[MaterialDB-Spec.md#contract Массивы]] | [[MaterialDB-Function-Target.mdpuml Функции]]
+  [[MaterialDB-Evaluation-Target-1.mdpuml Свойство по формуле]]
 endlegend
 @enduml

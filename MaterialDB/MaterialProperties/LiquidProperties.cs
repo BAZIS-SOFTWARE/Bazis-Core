@@ -1,19 +1,19 @@
-using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     public sealed class LiquidViscosityTableProperty : IMaterialProperty<FluidMaterialState>, ITemperatureTable2DSource<FluidMaterialState>
     {
-        private readonly TemperatureTable2DProperty<FluidMaterialState> _table;
+        private readonly TemperatureTable2D _table;
 
-        TemperatureTable2DProperty<FluidMaterialState> ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
+        TemperatureTable2D ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
 
         /// <summary>
         /// Строки таблицы соответствуют температурам, столбцы — скоростям сдвига.
         /// </summary>
         public LiquidViscosityTableProperty(double[] temperatures, double[] shearRates, double[,] viscosities)
         {
-            _table = new TemperatureTable2DProperty<FluidMaterialState>(temperatures, shearRates, viscosities, "shear rate", nameof(shearRates), nameof(viscosities), minimumAxisValue: 0.0);
+            _table = new TemperatureTable2D(temperatures, shearRates, viscosities, "shear rate", nameof(shearRates), nameof(viscosities), minimumAxisValue: 0.0);
         }
 
         /// <summary>
@@ -25,7 +25,7 @@ namespace MaterialDB.Properties
             if (state.ShearRate is not double shearRate)
                 throw new ArgumentException("A shear rate is required to evaluate liquid viscosity.", nameof(state));
 
-            return _table.Evaluate(in state, shearRate);
+            return _table.Evaluate(state.Temperature, shearRate, nameof(state));
         }
     }
 }

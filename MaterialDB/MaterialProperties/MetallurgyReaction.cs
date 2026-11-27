@@ -1,6 +1,6 @@
-using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     public abstract class MetallurgyReaction
     {
@@ -35,7 +35,7 @@ namespace MaterialDB.Properties
         /// Возвращает расчётное приращение доли образующейся фазы за шаг.
         /// Вне температурного диапазона реакции возвращает ноль.
         /// </summary>
-        public double EvaluateIncrement(in MetallMaterialState state, double timeStep)
+        public double EvaluateIncrement(in PhaseMaterialState state, double timeStep)
         {
             ArgumentNullException.ThrowIfNull(state);
             if (!double.IsFinite(timeStep) || timeStep < 0.0)
@@ -64,17 +64,17 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Вычисляет приращение по модели для проверенного состояния материала.
         /// </summary>
-        protected abstract double CalculateIncrement(in MetallMaterialState state, double timeStep, double sourceFraction, double productFraction);
+        protected abstract double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction);
     }
 
     public sealed class KostinenReaction : MetallurgyReaction
     {
-        private readonly TemperatureTable1DProperty<MetallMaterialState> _targetFraction;
+        private readonly TemperatureTable1D _targetFraction;
 
         public KostinenReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures, double[] targetFractions)
             : base(name, sourcePhaseIndex, productPhaseIndex, temperatures)
         {
-            _targetFraction = new TemperatureTable1DProperty<MetallMaterialState>(temperatures, targetFractions);
+            _targetFraction = new TemperatureTable1D(temperatures, targetFractions);
             foreach (var fraction in targetFractions)
             {
                 if (fraction < 0.0 || fraction > 1.0)
@@ -85,16 +85,17 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Возвращает разность целевой и текущей долей образующейся фазы.
         /// </summary>
-        protected override double CalculateIncrement(in MetallMaterialState state, double timeStep, double sourceFraction, double productFraction)
+        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction)
         {
-            var targetFraction = _targetFraction.Evaluate(in state);
+            var temperature = state.Temperature;
+            var targetFraction = _targetFraction.Evaluate(temperature);
             return targetFraction - productFraction;
         }
     }
 
     public sealed class AvramiReaction : MetallurgyReaction
     {
-        private readonly TemperatureTable2DProperty<MetallMaterialState> _timeToFraction;
+        private readonly TemperatureTable2D _timeToFraction;
         private readonly double _firstFractionLevel;
         private readonly double _lastFractionLevel;
 
@@ -104,7 +105,7 @@ namespace MaterialDB.Properties
         public AvramiReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures, double[] fractionLevels, double[,] times)
             : base(name, sourcePhaseIndex, productPhaseIndex, temperatures)
         {
-            _timeToFraction = new TemperatureTable2DProperty<MetallMaterialState>(temperatures, fractionLevels, times, "fraction level", nameof(fractionLevels), nameof(times));
+            _timeToFraction = new TemperatureTable2D(temperatures, fractionLevels, times, "fraction level", nameof(fractionLevels), nameof(times));
 
             _firstFractionLevel = fractionLevels[0];
             _lastFractionLevel = fractionLevels[^1];
@@ -121,13 +122,14 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Вычисляет скорость образования фазы по двум опорным уровням и умножает её на шаг.
         /// </summary>
-        protected override double CalculateIncrement(in MetallMaterialState state, double timeStep, double sourceFraction, double productFraction)
+        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction)
         {
             if (timeStep == 0.0 || sourceFraction == 0.0)
                 return 0.0;
 
-            var firstTime = _timeToFraction.Evaluate(in state, _firstFractionLevel);
-            var lastTime = _timeToFraction.Evaluate(in state, _lastFractionLevel);
+            var temperature = state.Temperature;
+            var firstTime = _timeToFraction.Evaluate(temperature, _firstFractionLevel, nameof(state));
+            var lastTime = _timeToFraction.Evaluate(temperature, _lastFractionLevel, nameof(state));
             var firstLevelLog = Math.Log(1.0 - _firstFractionLevel);
             var lastLevelLog = Math.Log(1.0 - _lastFractionLevel);
             var exponent = Math.Log(firstLevelLog / lastLevelLog) / Math.Log(Math.Log(firstTime) / Math.Log(lastTime));

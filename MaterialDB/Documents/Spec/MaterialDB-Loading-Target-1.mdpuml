@@ -9,21 +9,22 @@ hide empty members
 title MaterialDB-Loading-Target-1 — обмен температурной таблицей
 
 package "MaterialDB.IO" {
-  class "TemperatureTable1DAdapter<TState>" as Adapter {
-    + CreateTable(property : TemperatureTable1DProperty<TState>) : DataTable
-    + BuildProperty(table : DataTable) : TemperatureTable1DProperty<TState>
+  class TemperatureTable1DAdapter {
+    + CreateTable(sourceTable : TemperatureTable1D) : DataTable
+    + BuildTable(table : DataTable) : TemperatureTable1D
   }
 }
 
-package "MaterialDB.Properties" {
-  class "TemperatureTable1DProperty<TState>" as Property {
+package "MaterialDB.MaterialProperties" {
+  class TemperatureTable1D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ this[temperatureIndex : int] : double
-    + TemperatureTable1DProperty(temperatures : double[], values : double[])
+    + TemperatureTable1D(temperatures : double[], values : double[])
+    + Evaluate(temperature : double) : double
   }
 }
 
-Adapter ..> Property : читает узлы и создаёт свойство
+TemperatureTable1DAdapter ..> TemperatureTable1D : читает узлы и создаёт таблицу
 
 legend bottom
   Столбцы DataTable: Temperature (double), Value (double).

@@ -1,7 +1,7 @@
-using MaterialDB.Core;
 using MaterialDB.MaterialData;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     /// <summary>
     /// Модель твердости Куркина для низколегированных сталей.
@@ -88,7 +88,7 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Возвращает твердость, взвешенную по текущим долям пяти назначенных фаз без перенормировки.
         /// </summary>
-        public double Evaluate(MetallMaterialState state)
+        public double Evaluate(PhaseMaterialState state)
         {
             ArgumentNullException.ThrowIfNull(state);
             var phaseFractions = state.PhaseFractions.Span;

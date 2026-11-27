@@ -1,13 +1,14 @@
 ﻿using System;
 using MaterialDB.MaterialData;
 using MaterialDB.MaterialData.MetallurgicalData;
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
+using MaterialDB.State;
 
 namespace MaterialDB.Core
 {
-    internal class SolidMaterial : Material<MetallMaterialState>
+    internal class SolidMaterial : Material<PhaseMaterialState>
     {
-        public OrthotropicProperty<MetallMaterialState> ThermalConductivity { get; }
+        public OrthotropicProperty<PhaseMaterialState> ThermalConductivity { get; }
         public SolidMechanicalProperties MechanicalProperties { get; }
         public IReadOnlyList<PhaseDefinition> Phases { get; }
         public IReadOnlyList<MetallurgyReaction> Reactions { get; }
@@ -29,7 +30,7 @@ namespace MaterialDB.Core
         /// Задаёт свойства, реакции, химический и фазовый состав твёрдого материала.
         /// По умолчанию материал содержит одну фазу, а модель твердости выключена.
         /// </summary>
-        public SolidMaterial(string name, IMaterialProperty<MetallMaterialState> density, IMaterialProperty<MetallMaterialState> specificHeat, OrthotropicProperty<MetallMaterialState> thermalConductivity, SolidMechanicalProperties mechanicalProperties, IEnumerable<MetallurgyReaction>? reactions = null, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, bool useHardnessModel = false, PhaseData? phases = null)
+        public SolidMaterial(string name, IMaterialProperty<PhaseMaterialState> density, IMaterialProperty<PhaseMaterialState> specificHeat, OrthotropicProperty<PhaseMaterialState> thermalConductivity, SolidMechanicalProperties mechanicalProperties, IEnumerable<MetallurgyReaction>? reactions = null, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, bool useHardnessModel = false, PhaseData? phases = null)
             : base(name, density, specificHeat, chemicalComposition)
         {
             ThermalConductivity = thermalConductivity ?? throw new ArgumentNullException(nameof(thermalConductivity));

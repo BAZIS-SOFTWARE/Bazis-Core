@@ -1,37 +1,36 @@
 using System.Data;
-using MaterialDB.Core;
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
 
 namespace MaterialDB.IO;
 
-public sealed class TemperatureTable1DAdapter<TState> where TState : IMaterialState
+public sealed class TemperatureTable1DAdapter
 {
     public const string TemperatureColumn = "Temperature";
     public const string ValueColumn = "Value";
 
     /// <summary>
-    /// Создаёт редактируемую таблицу из температурных узлов и значений свойства.
+    /// Создаёт редактируемую таблицу из температурных узлов и значений.
     /// </summary>
-    public DataTable CreateTable(TemperatureTable1DProperty<TState> property)
+    public DataTable CreateTable(TemperatureTable1D sourceTable)
     {
-        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(sourceTable);
 
         var table = new DataTable();
         table.Columns.Add(TemperatureColumn, typeof(double));
         table.Columns.Add(ValueColumn, typeof(double));
 
-        var temperatures = property.Temperatures;
+        var temperatures = sourceTable.Temperatures;
 
         for (var i = 0; i < temperatures.Length; i++)
-            table.Rows.Add(temperatures[i], property[i]);
+            table.Rows.Add(temperatures[i], sourceTable[i]);
 
         return table;
     }
 
     /// <summary>
-    /// Создаёт свойство из текущих строк таблицы с сохранением их порядка.
+    /// Создаёт температурную таблицу из текущих строк с сохранением их порядка.
     /// </summary>
-    public TemperatureTable1DProperty<TState> BuildProperty(DataTable table)
+    public TemperatureTable1D BuildTable(DataTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
 
@@ -67,6 +66,6 @@ public sealed class TemperatureTable1DAdapter<TState> where TState : IMaterialSt
             values[i] = value.Value;
         }
 
-        return new TemperatureTable1DProperty<TState>(temperatures, values);
+        return new TemperatureTable1D(temperatures, values);
     }
 }

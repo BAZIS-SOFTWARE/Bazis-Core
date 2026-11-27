@@ -1,5 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using MaterialDB.MaterialData;
+using MaterialDB.MaterialProperties;
+using MaterialDB.State;
 
 namespace MaterialDB.Core
 {

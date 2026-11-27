@@ -1,10 +1,10 @@
-using MaterialDB.Core;
 using MaterialDB.MaterialData.MetallurgicalData;
+using MaterialDB.State;
 
 namespace TestProject_test.MaterialDB
 {
     [TestClass]
-    public class TestMetallMaterialState
+    public class TestPhaseMaterialState
     {
         [TestMethod]
         public void PointsCopyInitialFractionsAndUpdateIndependently()
@@ -15,7 +15,11 @@ namespace TestProject_test.MaterialDB
             var firstPointBuffer = firstPoint.PhaseFractions;
             var fractions = new[] { 0.25, 0.75 };
 
-            firstPoint.Update(400.0, fractions);
+            firstPoint.Temperature = 400.0;
+            Assert.AreEqual(0.75, firstPoint.PhaseFractions.Span[0]);
+            Assert.AreEqual(0.25, firstPoint.PhaseFractions.Span[1]);
+
+            firstPoint.Update(fractions);
             fractions[0] = 1.0;
 
             Assert.AreEqual(firstPointBuffer, firstPoint.PhaseFractions);
@@ -37,7 +41,7 @@ namespace TestProject_test.MaterialDB
         {
             var state = new TestMetallState(300.0, 0.75, 0.25);
 
-            var exception = Assert.ThrowsException<ArgumentException>(() => state.Update(400.0, fractions));
+            var exception = Assert.ThrowsException<ArgumentException>(() => state.Update(fractions));
 
             StringAssert.Contains(exception.Message, expectedMessage);
             Assert.AreEqual(300.0, state.Temperature);
@@ -48,21 +52,41 @@ namespace TestProject_test.MaterialDB
         [TestMethod]
         [DataRow(double.NaN)]
         [DataRow(double.PositiveInfinity)]
+        [DataRow(double.NegativeInfinity)]
         public void InvalidTemperatureLeavesStateUnchanged(double temperature)
         {
             var state = new TestMetallState(300.0, 0.75, 0.25);
-            var fractions = new[] { 0.25, 0.75 };
+            var exception = Assert.ThrowsException<ArgumentOutOfRangeException>(() => state.Temperature = temperature);
 
-            var exception = Assert.ThrowsException<ArgumentOutOfRangeException>(() => state.Update(temperature, fractions));
-
-            Assert.AreEqual("temperature", exception.ParamName);
+            StringAssert.Contains(exception.Message, "Temperature must be finite");
             Assert.AreEqual(300.0, state.Temperature);
             Assert.AreEqual(0.75, state.PhaseFractions.Span[0]);
             Assert.AreEqual(0.25, state.PhaseFractions.Span[1]);
         }
+
+        [TestMethod]
+        public void TermalSolidStateStoresHeatingRateAndPhaseFractions()
+        {
+            var phases = new[] { new PhaseDefinition("Ferrite", 0.75), new PhaseDefinition("Pearlite", 0.25) };
+            var state = new TermalSolidMaterialState(300.0, phases);
+
+            Assert.AreEqual(300.0, state.Temperature);
+            Assert.AreEqual(0.0, state.HeatingRate);
+            Assert.AreEqual(0.75, state.PhaseFractions.Span[0]);
+
+            state.Temperature = 380.0;
+            state.HeatingRate = 40.0;
+            var fractions = new[] { 0.5, 0.5 };
+            state.Update(fractions);
+
+            Assert.AreEqual(380.0, state.Temperature);
+            Assert.AreEqual(40.0, state.HeatingRate);
+            Assert.AreEqual(0.5, state.PhaseFractions.Span[0]);
+            Assert.AreEqual(0.5, state.PhaseFractions.Span[1]);
+        }
     }
 
-    internal sealed class TestMetallState : MetallMaterialState
+    internal sealed class TestMetallState : PhaseMaterialState
     {
         public TestMetallState(double temperature, IReadOnlyList<PhaseDefinition> phases)
             : base(temperature, phases)

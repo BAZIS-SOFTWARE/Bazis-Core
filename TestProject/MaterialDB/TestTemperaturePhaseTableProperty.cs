@@ -1,9 +1,9 @@
-using MaterialDB.Properties;
+using MaterialDB.MaterialProperties;
 
 namespace TestProject_test.MaterialDB
 {
     [TestClass]
-    public class TestPhaseTemperatureTableProperty
+    public class TestTemperaturePhaseTableProperty
     {
         [TestMethod]
         [DataRow(300.0, 0.25, 0.75, 17.5)]
@@ -15,7 +15,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 500.0 };
             var values = new[,] { { 10.0, 20.0 }, { 30.0, 60.0 } };
-            var property = new PhaseTemperatureTableProperty(temperatures, values);
+            var property = new TemperaturePhaseTableProperty(temperatures, values);
             var state = new TestMetallState(temperature, firstFraction, secondFraction);
 
             Assert.AreEqual(2, property.PhaseCount);
@@ -27,7 +27,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 500.0 };
             var values = new[,] { { 10.0, 20.0 }, { 30.0, 60.0 } };
-            var property = new PhaseTemperatureTableProperty(temperatures, values);
+            var property = new TemperaturePhaseTableProperty(temperatures, values);
             temperatures[0] = 400.0;
             values[0, 1] = 200.0;
 
@@ -43,7 +43,7 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, 500.0 };
             var values = new double[rowCount, phaseCount];
 
-            var exception = Assert.ThrowsException<ArgumentException>(() => new PhaseTemperatureTableProperty(temperatures, values));
+            var exception = Assert.ThrowsException<ArgumentException>(() => new TemperaturePhaseTableProperty(temperatures, values));
             Assert.AreEqual("values", exception.ParamName);
         }
 
@@ -55,7 +55,7 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, secondTemperature };
             var values = new[,] { { firstValue }, { 20.0 } };
 
-            var exception = Assert.ThrowsException<ArgumentException>(() => new PhaseTemperatureTableProperty(temperatures, values));
+            var exception = Assert.ThrowsException<ArgumentException>(() => new TemperaturePhaseTableProperty(temperatures, values));
             Assert.AreEqual(expectedParameter, exception.ParamName);
         }
 
@@ -64,7 +64,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 500.0 };
             var values = new[,] { { 10.0, 20.0 }, { 30.0, 60.0 } };
-            var property = new PhaseTemperatureTableProperty(temperatures, values);
+            var property = new TemperaturePhaseTableProperty(temperatures, values);
             var state = new TestMetallState(400.0, 1.0);
 
             var exception = Assert.ThrowsException<ArgumentException>(() => property.Evaluate(state));
@@ -80,7 +80,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 500.0 };
             var values = new[,] { { 10.0, 20.0 }, { 30.0, 60.0 } };
-            var property = new PhaseTemperatureTableProperty(temperatures, values);
+            var property = new TemperaturePhaseTableProperty(temperatures, values);
             var state = new TestMetallState(400.0, firstFraction, secondFraction);
 
             var exception = Assert.ThrowsException<ArgumentException>(() => property.Evaluate(state));

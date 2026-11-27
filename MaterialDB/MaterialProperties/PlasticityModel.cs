@@ -1,12 +1,13 @@
 using MaterialDB.Core;
+using MaterialDB.State;
 
-namespace MaterialDB.Properties
+namespace MaterialDB.MaterialProperties
 {
     internal abstract class PlasticityModel
     {
-        public PhaseTemperatureTableProperty YieldStrength { get; }
+        public TemperaturePhaseTableProperty YieldStrength { get; }
 
-        protected PlasticityModel(PhaseTemperatureTableProperty yieldStrength)
+        protected PlasticityModel(TemperaturePhaseTableProperty yieldStrength)
         {
             YieldStrength = yieldStrength ?? throw new ArgumentNullException(nameof(yieldStrength));
         }
@@ -14,40 +15,40 @@ namespace MaterialDB.Properties
         /// <summary>
         /// Возвращает добавку к начальному пределу текучести.
         /// </summary>
-        public abstract double EvaluateHardening(in MetallMaterialState state);
+        public abstract double EvaluateHardening(in ElastoplasticSolidMaterialState state);
     }
 
     internal sealed class IdealPlasticityModel : PlasticityModel
     {
-        public IdealPlasticityModel(PhaseTemperatureTableProperty yieldStrength)
+        public IdealPlasticityModel(TemperaturePhaseTableProperty yieldStrength)
             : base(yieldStrength)
         {
         }
 
-        public override double EvaluateHardening(in MetallMaterialState state) => 0.0;
+        public override double EvaluateHardening(in ElastoplasticSolidMaterialState state) => 0.0;
     }
 
     internal abstract class HardeningModel : PlasticityModel
     {
-        public IMaterialProperty<MetallMaterialState> HardeningCoefficient { get; }
-        public IMaterialProperty<MetallMaterialState> TensileStrength { get; }
+        public IMaterialProperty<PhaseMaterialState> HardeningCoefficient { get; }
+        public IMaterialProperty<PhaseMaterialState> TensileStrength { get; }
 
-        protected HardeningModel(PhaseTemperatureTableProperty yieldStrength, IMaterialProperty<MetallMaterialState> hardeningCoefficient, IMaterialProperty<MetallMaterialState> tensileStrength)
+        protected HardeningModel(TemperaturePhaseTableProperty yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
             : base(yieldStrength)
         {
             HardeningCoefficient = hardeningCoefficient ?? throw new ArgumentNullException(nameof(hardeningCoefficient));
             TensileStrength = tensileStrength ?? throw new ArgumentNullException(nameof(tensileStrength));
         }
 
-        public sealed override double EvaluateHardening(in MetallMaterialState state)
+        public sealed override double EvaluateHardening(in ElastoplasticSolidMaterialState state)
         {
             ArgumentNullException.ThrowIfNull(state);
 
-            var yield = YieldStrength.Evaluate(in state);
-            var slope = HardeningCoefficient.Evaluate(in state);
-            var tensile = TensileStrength.Evaluate(in state);
+            var yield = YieldStrength.Evaluate(state);
+            var slope = HardeningCoefficient.Evaluate(state);
+            var tensile = TensileStrength.Evaluate(state);
 
-            return CalculateHardening(yield, slope, tensile, state.EquivalentPlasticStrain);
+            return CalculateHardening(yield, slope, tensile, state.CumulativePlasticStrain);
         }
 
         protected abstract double CalculateHardening(double yield, double slope, double tensile, double eqEp);
@@ -55,7 +56,7 @@ namespace MaterialDB.Properties
 
     internal sealed class LinearHardeningModel : HardeningModel
     {
-        public LinearHardeningModel(PhaseTemperatureTableProperty yieldStrength, IMaterialProperty<MetallMaterialState> hardeningCoefficient, IMaterialProperty<MetallMaterialState> tensileStrength)
+        public LinearHardeningModel(TemperaturePhaseTableProperty yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
             : base(yieldStrength, hardeningCoefficient, tensileStrength)
         {
         }
@@ -76,7 +77,7 @@ namespace MaterialDB.Properties
 
     internal sealed class ExponentialHardeningModel : HardeningModel
     {
-        public ExponentialHardeningModel(PhaseTemperatureTableProperty yieldStrength, IMaterialProperty<MetallMaterialState> hardeningCoefficient, IMaterialProperty<MetallMaterialState> tensileStrength)
+        public ExponentialHardeningModel(TemperaturePhaseTableProperty yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
             : base(yieldStrength, hardeningCoefficient, tensileStrength)
         {
         }

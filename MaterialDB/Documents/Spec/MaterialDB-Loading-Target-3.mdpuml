@@ -12,7 +12,7 @@ package "MaterialDB.IO" {
   }
 }
 
-package "MaterialDB.Properties" {
+package "MaterialDB.MaterialProperties" {
   class "ConstantProperty<TState>" as Property {
     ~ Value : double
     + ConstantProperty(value : double)
