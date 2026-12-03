@@ -7,6 +7,7 @@ using MaterialDB.MaterialData.Settings;
 using MaterialDB.Validation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Data;
 using System.Globalization;
 
@@ -62,37 +63,36 @@ namespace TestProject_test.MaterialDB
         [TestMethod]
         public void ResolverDoesNotOverwriteExplicitKind()
         {
-            var material = CreateGas();
+            var material = CreateCopper();
+            var specificHeat = material[CategoryEnum.Thermal]["Теплоемкость"];
+            specificHeat.ArgumentKind = ArgumentKind.Argument;
+            specificHeat.DataTable.Columns[1].ColumnName = "Значение";
             var json = JsonConvert.SerializeObject(new MaterialDBData { { material.Name, material } }, settings);
 
             var loaded = JsonConvert.DeserializeObject<MaterialDBData>(json, settings)!;
 
             Assert.AreEqual(ArgumentKind.Argument, loaded[material.Name][CategoryEnum.Thermal]["Теплоемкость"].ArgumentKind);
-            Assert.AreEqual(ArgumentKind.Descriptor, loaded[material.Name][CategoryEnum.General]["Модель вязкости"].ArgumentKind);
         }
 
         [TestMethod]
         public void SaveAndLoadKeepsNewDataWithoutTypeNames()
         {
             var materials = new MaterialDBData("Materials_v7.jsf", materialDataFolder);
-            var gas = CreateGas();
-            materials.Add(gas.Name, gas);
+            var liquid = new LiquidMaterialItem("Вода", new FluidMaterialSettings { ReferencePressure = 0.101325 });
+            FillTables(liquid);
+            materials.Add(liquid.Name, liquid);
 
             var json = JsonConvert.SerializeObject(materials, settings);
             var loaded = JsonConvert.DeserializeObject<MaterialDBData>(json, settings)!;
-            var loadedGas = loaded[gas.Name];
+            var loadedLiquid = loaded[liquid.Name];
 
             Assert.IsFalse(json.Contains("\"$type\""));
             Assert.IsFalse(json.Contains("Undefined"));
             Assert.IsFalse(json.Contains("PropertyDic"));
             Assert.IsFalse(json.Contains("\"HasMetallurgy\""));
-            Assert.AreEqual(MediumKind.Gas, loadedGas.Medium);
-            Assert.AreEqual("M", loadedGas[CategoryEnum.General]["Модель плотности"].DataTable.Rows[1]["Параметр"]);
-            Assert.AreEqual(0.029, Convert.ToDouble(loadedGas[CategoryEnum.General]["Модель плотности"].DataTable.Rows[1]["Значение"]), 1e-12);
-            Assert.AreEqual(0.101325, Convert.ToDouble(loadedGas[CategoryEnum.General]["Опорное давление"][0, 0]), 1e-12);
-            Assert.AreEqual(1, (int)loadedGas[CategoryEnum.General]["Модель плотности"][0, 1]);
-            Assert.AreEqual(1, (int)loadedGas[CategoryEnum.General]["Модель вязкости"][0, 1]);
-            Assert.AreEqual(4, loadedGas[CategoryEnum.General]["Модель вязкости"].DataTable.Rows.Count);
+            Assert.IsInstanceOfType(loadedLiquid, typeof(LiquidMaterialItem));
+            Assert.AreEqual(0.101325, Convert.ToDouble(loadedLiquid[CategoryEnum.General]["Опорное давление"][0, 0]), 1e-12);
+            Assert.AreEqual(ArgumentKind.Argument, loadedLiquid[CategoryEnum.Fluid]["Динамическая вязкость"].ArgumentKind);
             Assert.AreEqual(ArgumentKind.TemperaturePhase, loaded["Сталь_20"][CategoryEnum.Thermal]["Теплопроводность"].ArgumentKind);
         }
 
@@ -110,13 +110,13 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        public void MediumDefaultsToSolidForOldSteel()
+        public void OldSteelLoadsAsSolidMaterial()
         {
             var materials = new MaterialDBData("Materials_v7.jsf", materialDataFolder);
 
             var steel = materials["Сталь_20"];
 
-            Assert.AreEqual(MediumKind.Solid, steel.Medium);
+            Assert.IsInstanceOfType(steel, typeof(SolidMaterialItem));
             Assert.IsTrue(steel.HasMetallurgy);
             Assert.IsFalse(steel[CategoryEnum.General].PropertyData.ContainsKey("Агрегатное состояние"));
         }
@@ -248,15 +248,6 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        public void GasWithIdealGasDoesNotNeedDensityTable()
-        {
-            var gas = CreateGas();
-
-            Assert.IsFalse(gas[CategoryEnum.Thermal].PropertyData.ContainsKey("Плотность"));
-            Assert.IsTrue(gas.CheckProps());
-        }
-
-        [TestMethod]
         public void LiquidGetsViscosityTable()
         {
             var liquid = CreateLiquid();
@@ -269,11 +260,10 @@ namespace TestProject_test.MaterialDB
         [TestMethod]
         public void AddPropsDependsOnMedium()
         {
-            var materials = new List<MaterialDBItem> { new SolidMaterialItem("Медь"), new LiquidMaterialItem("Вода"), new GasMaterialItem("Аргон") };
+            var materials = new List<MaterialDBItem> { new SolidMaterialItem("Медь"), new LiquidMaterialItem("Вода") };
 
             Assert.IsTrue(materials[0].CategoryData.ContainsKey("Механические свойства"));
             Assert.IsTrue(materials[1].CategoryData.ContainsKey("Гидродинамические свойства"));
-            Assert.IsTrue(materials[2].CategoryData.ContainsKey("Газодинамические свойства"));
 
             foreach (var material in materials)
             {
@@ -286,15 +276,12 @@ namespace TestProject_test.MaterialDB
         public void CheckPropsOfDerivedMaterialChecksThermalProps()
         {
             var liquid = CreateLiquid();
-            var gas = CreateGas();
             var solid = CreateCopper();
 
             liquid[CategoryEnum.Thermal].PropertyData.Remove("Теплоемкость");
-            gas[CategoryEnum.Thermal].PropertyData.Remove("Теплоемкость");
             solid[CategoryEnum.Thermal].PropertyData.Remove("Теплоемкость");
 
             Assert.ThrowsException<Exception>(() => liquid.CheckProps());
-            Assert.ThrowsException<Exception>(() => gas.CheckProps());
             Assert.ThrowsException<Exception>(() => solid.CheckProps());
         }
 
@@ -309,20 +296,6 @@ namespace TestProject_test.MaterialDB
 
             Assert.ThrowsException<Exception>(() => liquid.CheckProps());
             Assert.ThrowsException<Exception>(() => solid.CheckProps());
-        }
-
-        [TestMethod]
-        public void GasViscosityIsStoredInGasCategory()
-        {
-            var gas = new GasMaterialItem("Аргон");
-
-            var viscosity = gas[CategoryEnum.Gas]["Динамическая вязкость"];
-
-            Assert.AreEqual("Газодинамические свойства", gas.CategoryDic[CategoryEnum.Gas]);
-            Assert.AreEqual(ArgumentKind.TemperaturePressure, viscosity.ArgumentKind);
-            Assert.AreEqual(MediumKind.Gas, gas.Medium);
-            Assert.IsFalse(gas.CategoryData.ContainsKey("Гидродинамические свойства"));
-            Assert.IsTrue(gas.CheckProps());
         }
 
         [TestMethod]
@@ -413,140 +386,11 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        public void ConstructorWritesGasSettings()
-        {
-            var gas = CreateGas();
-            var general = gas[CategoryEnum.General].PropertyData;
-
-            Assert.IsFalse(gas[CategoryEnum.Thermal].PropertyData.ContainsKey("Плотность"));
-            Assert.IsTrue(gas.CategoryData.ContainsKey("Газодинамические свойства"));
-            Assert.IsFalse(gas[CategoryEnum.Gas].PropertyData.ContainsKey("Динамическая вязкость"));
-            Assert.IsFalse(general.ContainsKey("Молярная масса"));
-            Assert.AreEqual(2, general["Модель плотности"].DataTable.Rows.Count);
-            Assert.AreEqual(0.029, Convert.ToDouble(general["Модель плотности"].DataTable.Rows[1]["Значение"]), 1e-12);
-            Assert.AreEqual(0.101325, Convert.ToDouble(general["Опорное давление"][0, 0]), 1e-12);
-            var viscosityModel = general["Модель вязкости"].DataTable;
-            Assert.IsFalse(general.ContainsKey("Коэффициенты Сазерленда"));
-            Assert.AreEqual(4, viscosityModel.Rows.Count);
-            Assert.AreEqual("Модель", viscosityModel.Rows[0]["Параметр"]);
-            Assert.AreEqual(1d, Convert.ToDouble(viscosityModel.Rows[0]["Значение"]), 1e-12);
-            Assert.AreEqual("μ0", viscosityModel.Rows[1]["Параметр"]);
-            Assert.AreEqual(110.4, Convert.ToDouble(viscosityModel.Rows[3]["Значение"]), 1e-12);
-            Assert.IsTrue(gas.CheckProps());
-        }
-
-        [TestMethod]
-        public void GasSwitchesToTableModels()
-        {
-            var gas = CreateGas();
-            var general = gas[CategoryEnum.General].PropertyData;
-
-            gas.UseTableDensity();
-            gas.UseTableViscosity();
-
-            Assert.AreEqual(0, (int)general["Модель плотности"][0, 1]);
-            Assert.AreEqual(1, general["Модель плотности"].DataTable.Rows.Count);
-            Assert.AreEqual(0, (int)general["Модель вязкости"][0, 1]);
-            Assert.AreEqual(1, general["Модель вязкости"].DataTable.Rows.Count);
-            Assert.IsFalse(general.ContainsKey("Молярная масса"));
-            Assert.IsFalse(general.ContainsKey("Коэффициенты Сазерленда"));
-            Assert.IsTrue(general.ContainsKey("Опорное давление"));
-            Assert.IsTrue(gas[CategoryEnum.Thermal].PropertyData.ContainsKey("Плотность"));
-            Assert.AreEqual(ArgumentKind.TemperaturePressure, gas[CategoryEnum.Gas]["Динамическая вязкость"].ArgumentKind);
-            Assert.IsTrue(gas.CheckProps());
-        }
-
-        [TestMethod]
-        public void GasSwitchesToIdealGasAndSutherland()
-        {
-            var gas = new GasMaterialItem("Аргон");
-            var general = gas[CategoryEnum.General].PropertyData;
-            var densityModel = general["Модель плотности"].DataTable;
-            var viscosityModel = general["Модель вязкости"].DataTable;
-            var densityTable = gas[CategoryEnum.Thermal]["Плотность"].DataTable;
-            var viscosityTable = gas[CategoryEnum.Gas]["Динамическая вязкость"].DataTable;
-
-            gas.UseIdealGasDensity(0.03);
-            gas.UseIdealGasDensity(0.04);
-            gas.UseSutherlandViscosity(new SutherlandCoefficients(2.1e-11, 273.15, 144));
-            gas.UseSutherlandViscosity(new SutherlandCoefficients(2.2e-11, 273.15, 144));
-
-            Assert.AreSame(densityModel, general["Модель плотности"].DataTable);
-            Assert.AreEqual(1, (int)general["Модель плотности"][0, 1]);
-            Assert.AreEqual(2, densityModel.Rows.Count);
-            Assert.AreEqual(0.04, Convert.ToDouble(densityModel.Rows[1]["Значение"]), 1e-12);
-            Assert.IsFalse(general.ContainsKey("Молярная масса"));
-            Assert.AreSame(viscosityModel, general["Модель вязкости"].DataTable);
-            Assert.AreEqual(1, (int)general["Модель вязкости"][0, 1]);
-            Assert.AreEqual(4, viscosityModel.Rows.Count);
-            Assert.AreEqual(2.2e-11, Convert.ToDouble(viscosityModel.Rows[1]["Значение"]), 1e-20);
-            Assert.AreSame(densityTable, gas[CategoryEnum.Thermal]["Плотность"].DataTable);
-            Assert.AreSame(viscosityTable, gas[CategoryEnum.Gas]["Динамическая вязкость"].DataTable);
-            Assert.IsTrue(gas.CheckProps());
-
-            gas.UseTableDensity();
-            gas.UseTableViscosity();
-
-            Assert.AreSame(densityModel, general["Модель плотности"].DataTable);
-            Assert.AreEqual(1, densityModel.Rows.Count);
-            Assert.AreEqual(0, (int)general["Модель плотности"][0, 1]);
-            Assert.AreSame(viscosityModel, general["Модель вязкости"].DataTable);
-            Assert.AreEqual(1, viscosityModel.Rows.Count);
-            Assert.AreEqual(0, (int)general["Модель вязкости"][0, 1]);
-            Assert.AreSame(densityTable, gas[CategoryEnum.Thermal]["Плотность"].DataTable);
-            Assert.AreSame(viscosityTable, gas[CategoryEnum.Gas]["Динамическая вязкость"].DataTable);
-        }
-
-        [TestMethod]
-        public void ValidatorChecksSutherlandRowsInViscosityModel()
-        {
-            var validator = new MaterialValidator(new PressureColumnConvention());
-            var missing = CreateGas();
-            var negative = CreateGas();
-
-            missing[CategoryEnum.General]["Модель вязкости"].DataTable.Rows.RemoveAt(3);
-            negative[CategoryEnum.General]["Модель вязкости"].DataTable.Rows[1]["Значение"] = -1d;
-
-            Assert.IsTrue(validator.Validate(missing).Any(issue => issue.Message.StartsWith("V7:") && issue.Message.Contains("«S»")));
-            Assert.IsTrue(validator.Validate(negative).Any(issue => issue.Message.StartsWith("V8:")));
-            Assert.ThrowsException<Exception>(() => missing.CheckProps());
-            Assert.IsFalse(validator.Validate(CreateGas()).Any(issue => issue.Message.Contains("Сазерленд")));
-        }
-
-        [TestMethod]
-        public void ValidatorChecksMolarMassRowInDensityModel()
-        {
-            var validator = new MaterialValidator(new PressureColumnConvention());
-            var missing = CreateGas();
-            var negative = CreateGas();
-
-            missing[CategoryEnum.General]["Модель плотности"].DataTable.Rows.RemoveAt(1);
-            negative[CategoryEnum.General]["Модель плотности"].DataTable.Rows[1]["Значение"] = -1d;
-
-            Assert.IsTrue(validator.Validate(missing).Any(issue => issue.Message.StartsWith("V7:") && issue.Message.Contains("«M»")));
-            Assert.IsTrue(validator.Validate(negative).Any(issue => issue.Message.StartsWith("V8:") && issue.Message.Contains("«M»")));
-            Assert.ThrowsException<Exception>(() => missing.CheckProps());
-            Assert.IsFalse(validator.Validate(CreateGas()).Any(issue => issue.Message.Contains("«M»")));
-        }
-
-        [TestMethod]
         public void ReferencePressureDefaultsToOne()
         {
             var liquid = new LiquidMaterialItem("Вода");
-            var gas = new GasMaterialItem("Аргон");
 
             Assert.AreEqual(1d, Convert.ToDouble(liquid[CategoryEnum.General]["Опорное давление"][0, 0]), 1e-12);
-            Assert.AreEqual(1d, Convert.ToDouble(gas[CategoryEnum.General]["Опорное давление"][0, 0]), 1e-12);
-        }
-
-        [TestMethod]
-        public void GasConstructorRequiresModelData()
-        {
-            var idealGas = new GasMaterialSettings { DensityModel = DensityModel.IdealGas };
-            var sutherland = new GasMaterialSettings { ViscosityModel = ViscosityModel.Sutherland };
-
-            Assert.ThrowsException<ArgumentException>(() => new GasMaterialItem("Газ", idealGas));
-            Assert.ThrowsException<ArgumentException>(() => new GasMaterialItem("Газ", sutherland));
         }
 
         [TestMethod]
@@ -564,57 +408,79 @@ namespace TestProject_test.MaterialDB
             Assert.IsTrue(copy.CheckProps());
         }
 
-        [TestMethod]
-        public void MaterialClassFollowsMedium()
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        public void LegacyMaterialMarkerIsRemovedFromJsf(int legacyValue)
         {
-            Assert.AreEqual(MediumKind.Solid, new SolidMaterialItem("s").Medium);
-            Assert.AreEqual(MediumKind.Liquid, new LiquidMaterialItem("l").Medium);
-            Assert.AreEqual(MediumKind.Gas, new GasMaterialItem("g").Medium);
+            const string marker = "Агрегатное состояние";
+            MaterialDBItem material = legacyValue == 0 ? CreateSteel() : CreateLiquid();
+            var properties = material[CategoryEnum.General].PropertyData;
+            Assert.IsFalse(properties.ContainsKey(marker));
+
+            AddGeneralInt(material, marker, legacyValue);
+            var materials = new MaterialDBData { { material.Name, material } };
+            var json = JsonConvert.SerializeObject(materials, settings);
+            Assert.IsFalse(json.Contains(marker));
+            Assert.IsTrue(properties.ContainsKey(marker));
+
+            var legacyJson = JObject.Parse(json);
+            var general = legacyJson[material.Name]!["CategoryData"]!["Общие сведения"]!["PropertyData"]!;
+            general[marker] = new JObject
+            {
+                ["Name"] = marker,
+                ["DataTable"] = new JArray(new JObject { [marker] = legacyValue })
+            };
+
+            var loaded = JsonConvert.DeserializeObject<MaterialDBData>(legacyJson.ToString(), settings)!;
+            var loadedMaterial = loaded[material.Name];
+            Assert.IsInstanceOfType(loadedMaterial, material.GetType());
+            Assert.IsFalse(loadedMaterial[CategoryEnum.General].PropertyData.ContainsKey(marker));
         }
 
         [TestMethod]
-        public void GeneralPropsWriteMediumOnlyForFluids()
-        {
-            var steel = CreateSteel();
-            var gas = CreateGas();
-            var liquid = CreateLiquid();
-
-            Assert.IsFalse(steel[CategoryEnum.General].PropertyData.ContainsKey("Агрегатное состояние"));
-            Assert.AreEqual(2, (int)gas[CategoryEnum.General]["Агрегатное состояние"][0, 0]);
-            Assert.AreEqual(1, (int)liquid[CategoryEnum.General]["Агрегатное состояние"][0, 0]);
-        }
-
-        [TestMethod]
-        public void LoadingChoosesClassByMedium()
+        public void LoadingChoosesLiquidByFluidCategory()
         {
             var materials = new MaterialDBData("Materials_v7.jsf", materialDataFolder);
-            materials.Add("Воздух", CreateGas());
             materials.Add("Вода", CreateLiquid());
 
             var json = JsonConvert.SerializeObject(materials, settings);
             var loaded = JsonConvert.DeserializeObject<MaterialDBData>(json, settings)!;
 
             Assert.IsFalse(json.Contains("\"$type\""));
-            Assert.IsInstanceOfType(loaded["Воздух"], typeof(GasMaterialItem));
+            Assert.IsFalse(json.Contains("Агрегатное состояние"));
             Assert.IsInstanceOfType(loaded["Вода"], typeof(LiquidMaterialItem));
-            foreach (var material in loaded.Values.Where(item => item.Name != "Воздух" && item.Name != "Вода"))
+            foreach (var material in loaded.Values.Where(item => item.Name != "Вода"))
                 Assert.IsInstanceOfType(material, typeof(SolidMaterialItem), material.Name);
         }
 
         [TestMethod]
         public void CopyKeepsMaterialClass()
         {
-            Assert.IsInstanceOfType(CreateGas().Copy("копия"), typeof(GasMaterialItem));
             Assert.IsInstanceOfType(CreateLiquid().Copy("копия"), typeof(LiquidMaterialItem));
             Assert.IsInstanceOfType(CreateSteel().Copy("копия"), typeof(SolidMaterialItem));
         }
 
         [TestMethod]
-        public void UnknownMediumInFileIsRejected()
+        public void UnknownLegacyMaterialMarkerIsRejected()
         {
             var json = "{\"Х\":{\"Name\":\"Х\",\"CategoryData\":{\"Общие сведения\":{\"Name\":\"Общие сведения\",\"PropertyData\":{\"Агрегатное состояние\":{\"Name\":\"Агрегатное состояние\",\"DataTable\":[{\"Агрегатное состояние\":7}]}}}}}}";
 
             Assert.ThrowsException<JsonSerializationException>(() => JsonConvert.DeserializeObject<MaterialDBData>(json, settings));
+        }
+
+        [TestMethod]
+        public void LegacyGasCannotBeLoadedOrSaved()
+        {
+            const string json = """{"Воздух":{"Name":"Воздух","CategoryData":{"Общие сведения":{"Name":"Общие сведения","PropertyData":{"Агрегатное состояние":{"Name":"Агрегатное состояние","DataTable":[{"Агрегатное состояние":2}]}}}}}}""";
+            var loadError = Assert.ThrowsException<JsonSerializationException>(() => JsonConvert.DeserializeObject<MaterialDBData>(json, settings));
+            StringAssert.Contains(loadError.Message, "The legacy JSF format for gas materials is no longer supported.");
+
+            var material = CreateCopper();
+            AddGeneralInt(material, "Агрегатное состояние", 2);
+            var materials = new MaterialDBData { { material.Name, material } };
+            var saveError = Assert.ThrowsException<JsonSerializationException>(() => JsonConvert.SerializeObject(materials, settings));
+            StringAssert.Contains(saveError.Message, "The legacy JSF format for gas materials is no longer supported.");
         }
 
         [TestMethod]
@@ -659,7 +525,7 @@ namespace TestProject_test.MaterialDB
         {
             var validator = new MaterialValidator(new PressureColumnConvention());
 
-            foreach (var material in new MaterialDBItem[] { CreateSteel(), CreateGas(), CreateLiquid() })
+            foreach (var material in new MaterialDBItem[] { CreateSteel(), CreateLiquid() })
             {
                 var errors = validator.Validate(material).Where(issue => issue.Severity == IssueSeverity.Error).ToList();
                 Assert.AreEqual(0, errors.Count, $"{material.Name}: {string.Join("; ", errors)}");
@@ -690,8 +556,6 @@ namespace TestProject_test.MaterialDB
         [DataRow("V8")]
         [DataRow("V9")]
         [DataRow("V10")]
-        [DataRow("V11")]
-        [DataRow("V12")]
         [DataRow("V13")]
         [DataRow("V14")]
         [DataRow("V15")]
@@ -774,31 +638,22 @@ namespace TestProject_test.MaterialDB
                     AddGeneralInt(liquid, "Модель плотности", (int)DensityModel.IdealGas);
                     return liquid;
                 case "V9":
-                    var gas = CreateGas();
+                    var liquidWithStructure = CreateLiquid();
                     var structure = new DataTable();
                     structure.Columns.Add("Фаза", typeof(string));
                     structure.Columns.Add("Масс.доли", typeof(double));
                     structure.Rows.Add("A", 1d);
-                    gas[CategoryEnum.General].PropertyData.Add("Структура", new PropertyItem("Структура", "", "", "", structure, ArgumentKind.Descriptor));
-                    return gas;
+                    liquidWithStructure[CategoryEnum.General].PropertyData.Add("Структура", new PropertyItem("Структура", "", "", "", structure, ArgumentKind.Descriptor));
+                    return liquidWithStructure;
                 case "V10":
                     steel[CategoryEnum.General]["Структура"].DataTable.Rows[0][1] = 0.9;
                     return steel;
-                case "V11":
-                    var idealGas = CreateGas();
-                    AddFilledTable(idealGas, CategoryEnum.Thermal, "Плотность", ArgumentKind.Argument);
-                    return idealGas;
-                case "V12":
-                    var sutherlandGas = CreateGas();
-                    AddFilledTable(sutherlandGas, CategoryEnum.Gas, "Динамическая вязкость", ArgumentKind.Argument);
-                    return sutherlandGas;
                 case "V13":
                     steel[CategoryEnum.General]["Модель материала"].DataTable.Rows[0][0] = (int)MaterialModel.Orthotropic;
                     return steel;
                 case "V15":
-                    var misplaced = CreateGas();
-                    misplaced.CategoryData.Add("Гидродинамические свойства", new Category { Name = "Гидродинамические свойства" });
-                    AddFilledTable(misplaced, CategoryEnum.Fluid, "Динамическая вязкость", ArgumentKind.Argument);
+                    var misplaced = CreateLiquid();
+                    AddFilledTable(misplaced, CategoryEnum.Gas, "Динамическая вязкость", ArgumentKind.Argument);
                     return misplaced;
                 case "V14":
                     var hardnessSettings = CreateSteelSettings();
@@ -832,21 +687,6 @@ namespace TestProject_test.MaterialDB
         private SolidMaterialItem CreateCopper()
         {
             var material = new SolidMaterialItem("Медь");
-            FillTables(material);
-            return material;
-        }
-
-        private GasMaterialItem CreateGas()
-        {
-            var gasSettings = new GasMaterialSettings
-            {
-                DensityModel = DensityModel.IdealGas,
-                ViscosityModel = ViscosityModel.Sutherland,
-                MolarMass = 0.029,
-                ReferencePressure = 0.101325,
-                Sutherland = new SutherlandCoefficients(1.716e-11, 273.15, 110.4)
-            };
-            var material = new GasMaterialItem("Воздух", gasSettings);
             FillTables(material);
             return material;
         }

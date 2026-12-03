@@ -27,7 +27,6 @@ namespace MaterialDB.MaterialData
             { PropertyEnum.YoungModule,"Модуль Юнга"},
             { PropertyEnum.HardeningModel,"Модель упрочнения"},
             { PropertyEnum.MaterialModel,"Модель материала"},
-            { PropertyEnum.MediumKind,"Агрегатное состояние"},
             { PropertyEnum.DensityModel,"Модель плотности"},
             { PropertyEnum.MolarMass,"Молярная масса"},
             { PropertyEnum.ReferencePressure,"Опорное давление"},

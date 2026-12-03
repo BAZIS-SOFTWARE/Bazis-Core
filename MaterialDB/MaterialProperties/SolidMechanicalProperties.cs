@@ -2,46 +2,31 @@ using MaterialDB.State;
 
 namespace MaterialDB.MaterialProperties
 {
-    internal abstract class SolidMechanicalProperties
-    {
-    }
-
-    internal class ElasticSolidMechanicalProperties : SolidMechanicalProperties
+    internal sealed class SolidMechanicalProperties
     {
         public OrthotropicProperty<PhaseMaterialState> YoungModulus { get; }
         public IMaterialProperty<PhaseMaterialState> PoissonRatio { get; }
         public OrthotropicProperty<PhaseMaterialState> ThermalExpansion { get; }
+        public PlasticityModel? Plasticity { get; }
 
         /// <summary>
-        /// Задаёт модуль Юнга и ТКЛР по главным осям и скалярный коэффициент Пуассона.
+        /// Задаёт упругие свойства и при необходимости модель пластичности.
         /// </summary>
-        public ElasticSolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion)
+        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, PlasticityModel? plasticity = null)
         {
             YoungModulus = youngModulus ?? throw new ArgumentNullException(nameof(youngModulus));
             PoissonRatio = poissonRatio ?? throw new ArgumentNullException(nameof(poissonRatio));
             ThermalExpansion = thermalExpansion ?? throw new ArgumentNullException(nameof(thermalExpansion));
+            Plasticity = plasticity;
         }
-    }
-
-    internal sealed class ElastoPlasticSolidMechanicalProperties : ElasticSolidMechanicalProperties
-    {
-        public PlasticityModel Plasticity { get; }
 
         /// <summary>
-        /// Задаёт упругие свойства и создаёт модель идеальной пластичности по таблице предела текучести.
+        /// Задаёт упругие свойства и создаёт модель идеальной пластичности
+        /// по таблице предела текучести.
         /// </summary>
-        public ElastoPlasticSolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, TemperaturePhaseTableProperty yieldStrength)
+        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, TemperaturePhaseTableProperty yieldStrength)
             : this(youngModulus, poissonRatio, thermalExpansion, new IdealPlasticityModel(yieldStrength))
         {
-        }
-
-        /// <summary>
-        /// Задаёт упругие свойства и использует переданную модель пластичности.
-        /// </summary>
-        public ElastoPlasticSolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, PlasticityModel plasticity)
-            : base(youngModulus, poissonRatio, thermalExpansion)
-        {
-            Plasticity = plasticity ?? throw new ArgumentNullException(nameof(plasticity));
         }
     }
 }

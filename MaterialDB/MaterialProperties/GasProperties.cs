@@ -1,5 +1,4 @@
-﻿using MaterialDB.Core;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -9,31 +8,6 @@ using MaterialDB.State;
 
 namespace MaterialDB.MaterialProperties
 {
-    // 4. Двумерная таблица с билинейной интерполяцией от (T, P)
-    public sealed class GasTable2DProperty : IMaterialProperty<FluidMaterialState>, ITemperatureTable2DSource<FluidMaterialState>
-    {
-        private readonly TemperatureTable2D _table;
-
-        TemperatureTable2D ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
-
-        /// <summary>
-        /// Строки таблицы соответствуют температурам, столбцы — давлениям.
-        /// </summary>
-        public GasTable2DProperty(double[] temperatures, double[] pressures, double[,] values)
-        {
-            _table = new TemperatureTable2D(temperatures, pressures, values, "pressure", nameof(pressures), nameof(values));
-        }
-
-        /// <summary>
-        /// Интерполирует свойство по температуре и давлению внутри таблицы.
-        /// </summary>
-        public double Evaluate(in FluidMaterialState state)
-        {
-            ArgumentNullException.ThrowIfNull(state);
-            return _table.Evaluate(state.Temperature, state.Pressure, nameof(state));
-        }
-    }
-
     // 3. Строго типизированные модели — привязаны только к своему состоянию
     public sealed class IdealGasDensity : IMaterialProperty<FluidMaterialState>
     {

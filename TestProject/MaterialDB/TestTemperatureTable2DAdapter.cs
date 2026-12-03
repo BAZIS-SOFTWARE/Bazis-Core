@@ -1,4 +1,5 @@
 using System.Data;
+using MaterialDB.Interfaces;
 using MaterialDB.IO;
 using MaterialDB.MaterialProperties;
 using MaterialDB.State;
@@ -9,20 +10,20 @@ namespace TestProject_test.MaterialDB
     public class TestTemperatureTable2DAdapter
     {
         private readonly TemperatureTable2DAdapter adapter = new();
-        private readonly Func<double[], double[], double[,], GasTable2DProperty> createGasProperty =
-            (temperatures, pressures, values) => new GasTable2DProperty(temperatures, pressures, values);
-        private readonly Func<double[], double[], double[,], LiquidViscosityTableProperty> createLiquidViscosityProperty =
-            (temperatures, shearRates, values) => new LiquidViscosityTableProperty(temperatures, shearRates, values);
+        private readonly Func<double[], double[], double[,], Tabled2DProperty<FluidMaterialState>> createGasProperty =
+            (temperatures, pressures, values) => new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
+        private readonly Func<double[], double[], double[,], Tabled2DProperty<FluidMaterialState>> createLiquidViscosityProperty =
+            (temperatures, shearRates, values) => new Tabled2DProperty<FluidMaterialState>(temperatures, shearRates, values, "shear rate", materialState => materialState.ShearRate, minimumAxisValue: 0.0);
 
         [TestMethod]
-        public void CreateTableAcceptsBothPropertyTypesThroughSharedInterface()
+        public void CreateTableAcceptsBothCoordinatesThroughSharedInterface()
         {
             var temperatures = new[] { 300.0, 400.0 };
             var pressures = new[] { 100.0, 200.0 };
             var shearRates = new[] { 0.0, 10.0 };
             var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
-            var gas = new GasTable2DProperty(temperatures, pressures, values);
-            var liquid = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var gas = new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
+            var liquid = new Tabled2DProperty<FluidMaterialState>(temperatures, shearRates, values, "shear rate", materialState => materialState.ShearRate, minimumAxisValue: 0.0);
             var sources = new ITemperatureTable2DSource<FluidMaterialState>[] { gas, liquid };
 
             var gasTable = adapter.CreateTable(sources[0]);
@@ -40,7 +41,7 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, 400.0 };
             var pressures = new[] { 100.0, 200.0, 400.0 };
             var values = new[,] { { 1.0, 2.0, 4.0 }, { 3.0, 5.0, 9.0 } };
-            var original = new GasTable2DProperty(temperatures, pressures, values);
+            var original = new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
             var table = adapter.CreateTable(original);
             var temperatureColumn = table.Columns[TemperatureTable2DAdapter.TemperatureColumn]!;
             var pressureColumn = table.Columns[2];
@@ -69,7 +70,7 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, 400.0 };
             var shearRates = new[] { 0.0, 10.0 };
             var values = new[,] { { 1.0, 3.0 }, { 3.0, 7.0 } };
-            var original = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var original = new Tabled2DProperty<FluidMaterialState>(temperatures, shearRates, values, "shear rate", materialState => materialState.ShearRate, minimumAxisValue: 0.0);
             var table = adapter.CreateTable(original);
             var shearRateColumn = table.Columns[2];
 
@@ -125,12 +126,12 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, 400.0 };
             var shearRates = new[] { 0.0, 10.0 };
             var values = new[,] { { 1.0, 3.0 }, { 3.0, 7.0 } };
-            var original = new LiquidViscosityTableProperty(temperatures, shearRates, values);
+            var original = new Tabled2DProperty<FluidMaterialState>(temperatures, shearRates, values, "shear rate", materialState => materialState.ShearRate, minimumAxisValue: 0.0);
             var table = adapter.CreateTable(original);
             table.Columns[1].ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey] = -1.0;
 
             var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table, createLiquidViscosityProperty));
-            Assert.AreEqual("shearRates", exception.ParamName);
+            Assert.AreEqual("secondAxis", exception.ParamName);
         }
 
         [TestMethod]
@@ -138,7 +139,7 @@ namespace TestProject_test.MaterialDB
         {
             var table = CreateGasTable();
 
-            var exception = Assert.ThrowsException<ArgumentNullException>(() => adapter.BuildProperty<GasTable2DProperty>(table, null!));
+            var exception = Assert.ThrowsException<ArgumentNullException>(() => adapter.BuildProperty<Tabled2DProperty<FluidMaterialState>>(table, null!));
             Assert.AreEqual("createProperty", exception.ParamName);
         }
 
@@ -147,7 +148,7 @@ namespace TestProject_test.MaterialDB
             var temperatures = new[] { 300.0, 400.0 };
             var pressures = new[] { 100.0, 200.0 };
             var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
-            var property = new GasTable2DProperty(temperatures, pressures, values);
+            var property = new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
             return adapter.CreateTable(property);
         }
 

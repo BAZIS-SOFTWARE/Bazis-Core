@@ -1,3 +1,4 @@
+using MaterialDB.Core;
 using MaterialDB.State;
 
 namespace MaterialDB.MaterialProperties

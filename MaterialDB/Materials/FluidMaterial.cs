@@ -2,7 +2,7 @@
 using MaterialDB.MaterialProperties;
 using MaterialDB.State;
 
-namespace MaterialDB.Core
+namespace MaterialDB.Materials
 {
     // 2. Базовый класс для газов и жидкостей (гидродинамика)
     public abstract class FluidMaterial : Material<FluidMaterialState>

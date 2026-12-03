@@ -4,7 +4,7 @@ skinparam classAttributeIconSize 0
 
 title MaterialDB — материалы и свойства твёрдого тела
 
-package "MaterialDB.Core" {
+package "MaterialDB.Materials" {
   abstract class "Material<TState>" as Material {
     + ChemicalComposition : IReadOnlyDictionary<ChemElement, float>
     + UpdateChemicalComposition(chemicalComposition)
@@ -43,23 +43,19 @@ package "MaterialDB.MaterialProperties" {
   interface "IMaterialProperty<TState>" as Property {
     + Evaluate(in state : TState) : double
   }
-  abstract class SolidMechanicalProperties
-  class ElasticSolidMechanicalProperties {
+  class SolidMechanicalProperties {
     + YoungModulus : OrthotropicProperty<PhaseMaterialState>
     + PoissonRatio : IMaterialProperty<PhaseMaterialState>
     + ThermalExpansion : OrthotropicProperty<PhaseMaterialState>
-    + ElasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion)
-  }
-  class ElastoPlasticSolidMechanicalProperties {
-    + Plasticity : PlasticityModel
-    + ElastoPlasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, yieldStrength)
-    + ElastoPlasticSolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, plasticity)
+    + Plasticity : PlasticityModel?
+    + SolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, plasticity = null)
+    + SolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, yieldStrength)
   }
   abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
   class HardnessModel {
-    + PhaseIndices : HardnessPhaseIndices
+    + PhaseIndices : int[]
     + HardnessModel(chemicalComposition, phaseCount)
-    + Configure(phaseIndices : HardnessPhaseIndices)
+    + Configure(phaseIndices : int[])
     + Evaluate(state : PhaseMaterialState) : double
   }
   class "OrthotropicProperty<TState>" as Orthotropic {
@@ -90,11 +86,9 @@ MaterialState <|-- PhaseMaterialState
 PhaseMaterialState <|-- TermalSolidMaterialState
 PhaseMaterialState ..> PhaseDefinition : начальные доли
 SolidMaterial --> "0..1" HardnessModel
-SolidMechanicalProperties <|-- ElasticSolidMechanicalProperties
-ElasticSolidMechanicalProperties <|-- ElastoPlasticSolidMechanicalProperties
-ElasticSolidMechanicalProperties --> Orthotropic
-ElasticSolidMechanicalProperties --> Property
-ElastoPlasticSolidMechanicalProperties --> "1" PlasticityModel
+SolidMechanicalProperties --> Orthotropic
+SolidMechanicalProperties --> Property
+SolidMechanicalProperties --> "0..1" PlasticityModel
 Orthotropic --> Property : X, Y, Z
 
 note bottom of SolidMaterial
@@ -120,7 +114,8 @@ note top of Material
   При обновлении проверяется переданный состав.
 end note
 
-note bottom of ElastoPlasticSolidMechanicalProperties
+note bottom of SolidMechanicalProperties
+  Для упругого материала Plasticity = null.
   Конструктор с таблицей предела текучести
   создаёт IdealPlasticityModel.
   [[MaterialDB-SolidMaterial-1.mdpuml Модели пластичности]]
@@ -134,7 +129,9 @@ end note
 note bottom of HardnessModel
   Требуется не менее пяти фаз материала.
   При включении назначаются индексы 0–4.
-  Configure заменяет пять назначений после проверки.
+  Configure проверяет и копирует пять различных индексов.
+  Порядок индексов — феррит, перлит, бейнит,
+  мартенсит и аустенит.
   Доли назначенных фаз используются без перенормировки.
   Новый химсостав обновляет модель с теми же назначениями.
 end note

@@ -30,9 +30,6 @@ namespace MaterialDB.MaterialData
         }
 
         /// <inheritdoc/>
-        public override MediumKind Medium => MediumKind.Liquid;
-
-        /// <inheritdoc/>
         protected override MaterialDBItem CreateEmpty(string name)
         {
             return new LiquidMaterialItem() { Name = name };

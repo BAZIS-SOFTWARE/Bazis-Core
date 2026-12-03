@@ -16,16 +16,9 @@ namespace MaterialDB.MaterialProperties
         private volatile int[] _phaseIndices = [0, 1, 2, 3, 4];
 
         /// <summary>
-        /// Возвращает отдельную копию назначений фаз для редактирования.
+        /// Возвращает копию индексов феррита, перлита, бейнита, мартенсита и аустенита в этом порядке.
         /// </summary>
-        public HardnessPhaseIndices PhaseIndices
-        {
-            get
-            {
-                var indices = _phaseIndices;
-                return new HardnessPhaseIndices(indices[0], indices[1], indices[2], indices[3], indices[4]);
-            }
-        }
+        public int[] PhaseIndices => _phaseIndices.ToArray();
 
         /// <summary>
         /// Вычисляет твердости фаз по содержанию элементов в массовых процентах и назначает первые пять фаз материала.
@@ -63,18 +56,15 @@ namespace MaterialDB.MaterialProperties
         }
 
         /// <summary>
-        /// Проверяет и применяет пять назначений фаз из таблицы.
+        /// Проверяет и сохраняет копию индексов феррита, перлита, бейнита, мартенсита и аустенита в этом порядке.
         /// </summary>
-        public void Configure(HardnessPhaseIndices phaseIndices)
+        public void Configure(int[] phaseIndices)
         {
             ArgumentNullException.ThrowIfNull(phaseIndices);
+            if (phaseIndices.Length != RequiredPhaseCount)
+                throw new ArgumentException("Exactly five phase indices are required.", nameof(phaseIndices));
 
-            var indices = new[]
-            {
-                phaseIndices.FerriteIndex, phaseIndices.PerliteIndex, phaseIndices.BeiniteIndex,
-                phaseIndices.MartensiteIndex, phaseIndices.AusteniteIndex
-            };
-
+            var indices = phaseIndices.ToArray();
             var assigned = new HashSet<int>();
             foreach (var index in indices)
             {

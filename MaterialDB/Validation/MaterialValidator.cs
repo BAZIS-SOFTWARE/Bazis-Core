@@ -5,7 +5,7 @@ using System.Data;
 namespace MaterialDB.Validation
 {
     /// <summary>
-    /// Проверка материалов (V1–V15) и функций (V1–V4). Каждое сообщение начинается с номера правила.
+    /// Проверка материалов и функций. Каждое сообщение начинается с номера правила.
     /// </summary>
     public sealed class MaterialValidator : IMaterialValidator
     {
@@ -81,7 +81,7 @@ namespace MaterialDB.Validation
             if (item.ArgumentKind == ArgumentKind.Process && !context.Material.HasMetallurgy)
                 yield return Error(source, category, name, "V6: процесс металлургии у материала без «Структуры».");
 
-            if (item.ArgumentKind == ArgumentKind.TemperaturePressure && context.Material.Medium == MediumKind.Solid)
+            if (item.ArgumentKind == ArgumentKind.TemperaturePressure && context.Material is SolidMaterialItem)
                 yield return Error(source, category, name, "V6: таблица TemperaturePressure у твёрдого материала.");
 
             if (item.ArgumentKind == ArgumentKind.TemperaturePhase && item.DataTable != null)
@@ -211,40 +211,20 @@ namespace MaterialDB.Validation
             var source = context.Material.Name;
             var general = context.Material.CategoryDic[CategoryEnum.General];
             var material = context.Material;
-            var isGas = material.Medium == MediumKind.Gas;
+            var gasCategory = material.CategoryDic[CategoryEnum.Gas];
+            if (material.CategoryData.ContainsKey(gasCategory) && material[gasCategory].PropertyData.Count > 0)
+                yield return Error(source, gasCategory, "", $"V15: категория «{gasCategory}» не соответствует типу материала ({material.GetType().Name}).");
 
-            foreach (var categoryEnum in new[] { CategoryEnum.Fluid, CategoryEnum.Gas })
-            {
-                var categoryName = context.Material.CategoryDic[categoryEnum];
-                if (categoryEnum != material.FluidCategory && context.Material.CategoryData.ContainsKey(categoryName) && context.Material[categoryName].PropertyData.Count > 0)
-                    yield return Error(source, categoryName, "", $"V15: категория «{categoryName}» не соответствует среде материала ({material.Medium}).");
-            }
+            if (material is LiquidMaterialItem && material.HasMetallurgy)
+                yield return Error(source, general, "Структура", "V9: металлургия запрещена для жидкостей.");
 
-            if (material.Medium != MediumKind.Solid && material.HasMetallurgy)
-                yield return Error(source, general, "Структура", "V9: металлургия запрещена для жидкостей и газов.");
-
-            if (material.DensityModel == DensityModel.IdealGas && !isGas)
+            if (material.DensityModel == DensityModel.IdealGas)
                 yield return Error(source, general, "Модель плотности", "V8: модель идеального газа допустима только для газа.");
-
-            if (material.ViscosityModel == ViscosityModel.Sutherland && !isGas)
-                yield return Error(source, general, "Модель вязкости", "V8: модель Сазерленда допустима только для газа.");
-
-            if (context.MolarMass.HasValue && context.MolarMass.Value <= 0)
-                yield return Error(source, general, "Модель плотности", "V8: молярная масса «M» должна быть больше нуля.");
 
             if (context.ReferencePressure.HasValue && context.ReferencePressure.Value <= 0)
                 yield return Error(source, general, "Опорное давление", "V8: опорное давление должно быть больше нуля.");
 
-            if (material.ViscosityModel == ViscosityModel.Sutherland && context.TryGetItem(CategoryEnum.General, "Модель вязкости", out var viscosityModel) && !HasPositiveValues(viscosityModel.DataTable, 1))
-                yield return Error(source, general, "Модель вязкости", "V8: коэффициенты Сазерленда μ0, T0, S должны быть больше нуля.");
-
-            if (material.DensityModel == DensityModel.IdealGas && context.TryGetItem(CategoryEnum.Thermal, "Плотность", out _))
-                yield return Warning(source, context.Material.CategoryDic[CategoryEnum.Thermal], "Плотность", "V11: таблица плотности игнорируется при модели идеального газа.");
-
-            if (material.ViscosityModel == ViscosityModel.Sutherland && context.TryGetItem(material.FluidCategory, "Динамическая вязкость", out _))
-                yield return Warning(source, context.Material.CategoryDic[material.FluidCategory], "Динамическая вязкость", "V12: таблица вязкости игнорируется при модели Сазерленда.");
-
-            if (material.Medium == MediumKind.Solid)
+            if (material is SolidMaterialItem)
                 yield break;
 
             foreach (var propertyName in GetDirectionalNames("Модуль Юнга").Concat(GetDirectionalNames("ТКЛР")))
@@ -257,7 +237,6 @@ namespace MaterialDB.Validation
         private IEnumerable<ValidationIssue> ValidateCompleteness(MaterialContext context)
         {
             var material = context.Material;
-            var source = context.Material.Name;
             var orthotropic = context.IsOrthotropic;
 
             foreach (var propertyName in RequiredThermal(material, orthotropic))
@@ -266,7 +245,7 @@ namespace MaterialDB.Validation
                     yield return Missing(context, CategoryEnum.Thermal, propertyName, IsDirectional(propertyName));
             }
 
-            if (material.Medium == MediumKind.Solid)
+            if (material is SolidMaterialItem)
             {
                 foreach (var propertyName in RequiredMechanical(orthotropic))
                 {
@@ -277,23 +256,10 @@ namespace MaterialDB.Validation
                 yield break;
             }
 
-            if (material.ViscosityModel == ViscosityModel.Table && !context.TryGetItem(material.FluidCategory, "Динамическая вязкость", out _))
-                yield return Missing(context, material.FluidCategory, "Динамическая вязкость", false);
+            if (!context.TryGetItem(CategoryEnum.Fluid, "Динамическая вязкость", out _))
+                yield return Missing(context, CategoryEnum.Fluid, "Динамическая вязкость", false);
 
-            if (material.ViscosityModel == ViscosityModel.Sutherland)
-            {
-                foreach (var coefficient in new[] { "μ0", "T0", "S" })
-                {
-                    if (!material.TryGetModelParameter("Модель вязкости", coefficient, out _))
-                        yield return Error(source, context.Material.CategoryDic[CategoryEnum.General], "Модель вязкости", $"V7: в «Модели вязкости» нет коэффициента Сазерленда «{coefficient}».");
-                }
-            }
-
-            if (material.DensityModel == DensityModel.IdealGas && !context.MolarMass.HasValue)
-                yield return Error(source, context.Material.CategoryDic[CategoryEnum.General], "Модель плотности", "V7: в «Модели плотности» нет молярной массы «M».");
-
-            var needsPressure = material.DensityModel == DensityModel.IdealGas || context.HasPressureTables;
-            if (needsPressure && !context.ReferencePressure.HasValue)
+            if (context.HasPressureTables && !context.ReferencePressure.HasValue)
                 yield return Missing(context, CategoryEnum.General, "Опорное давление", false);
         }
 
@@ -422,20 +388,6 @@ namespace MaterialDB.Validation
             return true;
         }
 
-        private bool HasPositiveValues(DataTable table, int column)
-        {
-            if (table == null || table.Columns.Count <= column)
-                return false;
-
-            foreach (DataRow row in table.Rows)
-            {
-                if (!TryGetNumber(row[column], out var value) || value <= 0)
-                    return false;
-            }
-
-            return true;
-        }
-
         private bool IsStrictlyIncreasing(DataTable table, int column)
         {
             var previous = double.NegativeInfinity;
@@ -479,7 +431,6 @@ namespace MaterialDB.Validation
             {
                 Material = material;
                 Phases = phases;
-                MolarMass = material.TryGetModelParameter("Модель плотности", "M", out var molarMass) ? molarMass : null;
                 ReferencePressure = material.TryGetGeneralValue("Опорное давление", out var pressure) ? pressure : null;
                 IsOrthotropic = material.TryGetGeneralValue("Модель материала", out var model) && (int)model == 2;
                 HasPressureTables = material.CategoryData.Values
@@ -488,7 +439,6 @@ namespace MaterialDB.Validation
             }
 
             public MaterialDBItem Material { get; }
-            public double? MolarMass { get; }
             public double? ReferencePressure { get; }
             public List<string> Phases { get; }
             public bool IsOrthotropic { get; }

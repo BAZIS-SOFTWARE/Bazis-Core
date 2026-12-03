@@ -35,14 +35,14 @@ namespace TestProject_test.MaterialDB
             var model = new HardnessModel(composition, 6);
             var state = new TestMetallState(0.0, 0.0, 0.0, 0.0, 0.5, 0.25, 0.25);
             var indices = model.PhaseIndices;
-            indices.MartensiteIndex = 5;
+            indices[3] = 5;
 
             Assert.AreEqual(168.5, model.Evaluate(state), 1e-10);
 
             model.Configure(indices);
-            indices.MartensiteIndex = 3;
+            indices[3] = 3;
 
-            Assert.AreEqual(5, model.PhaseIndices.MartensiteIndex);
+            Assert.AreEqual(5, model.PhaseIndices[3]);
             Assert.AreEqual(103.0, model.Evaluate(state), 1e-10);
         }
 
@@ -59,23 +59,21 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        [DataRow(-1)]
-        [DataRow(1)]
-        [DataRow(6)]
-        public void ConfigureRejectsInvalidIndicesWithoutChangingAssignments(int austeniteIndex)
+        [DataRow(new int[] { 5, 1, 2, 3, -1 })]
+        [DataRow(new int[] { 5, 1, 2, 3, 1 })]
+        [DataRow(new int[] { 5, 1, 2, 3, 6 })]
+        [DataRow(new int[] { 5, 1, 2, 3 })]
+        [DataRow(new int[] { 5, 1, 2, 3, 4, 0 })]
+        public void ConfigureRejectsInvalidIndicesWithoutChangingAssignments(int[] indices)
         {
             var composition = new Dictionary<ChemElement, float>();
             var model = new HardnessModel(composition, 6);
-            var indices = model.PhaseIndices;
-            indices.FerriteIndex = 5;
-            indices.AusteniteIndex = austeniteIndex;
+            var expectedIndices = model.PhaseIndices;
 
             var exception = Assert.ThrowsException<ArgumentException>(() => model.Configure(indices));
 
             Assert.AreEqual("phaseIndices", exception.ParamName);
-            var appliedIndices = model.PhaseIndices;
-            Assert.AreEqual(0, appliedIndices.FerriteIndex);
-            Assert.AreEqual(4, appliedIndices.AusteniteIndex);
+            CollectionAssert.AreEqual(expectedIndices, model.PhaseIndices);
         }
 
         [TestMethod]

@@ -1,6 +1,6 @@
 using System.Data;
+using MaterialDB.Core;
 using MaterialDB.IO;
-using MaterialDB.MaterialProperties;
 
 namespace TestProject_test.MaterialDB
 {

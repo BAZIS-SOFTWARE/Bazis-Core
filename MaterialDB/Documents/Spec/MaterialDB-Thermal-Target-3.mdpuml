@@ -12,7 +12,7 @@ title MaterialDB-Thermal-Target-3 — свойства жидкости и га�
 caption Проектная модель; описание — MaterialDB-Spec.md, раздел 3
 
 class "LiquidMaterialItem" as Liquid <<reference>>
-class "GasMaterialItem" as Gas <<reference>>
+class "GasMaterial" as Gas <<reference>>
 abstract class "FluidThermalProperties" as Fluid {
   + Conductivity : PropertyItem
   + HeatCapacity : PropertyItem

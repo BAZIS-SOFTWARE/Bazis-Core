@@ -1,6 +1,7 @@
+using MaterialDB.Core;
 using MaterialDB.State;
 
-namespace MaterialDB.MaterialProperties;
+namespace MaterialDB.Interfaces;
 
 /// <summary>
 /// Обозначает свойство, заданное двумерной температурной таблицей.

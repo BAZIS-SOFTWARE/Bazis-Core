@@ -15,7 +15,7 @@ package "MaterialDB.IO" {
   }
 }
 
-package "MaterialDB.MaterialProperties" {
+package "MaterialDB.Core" {
   class TemperatureTable1D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ this[temperatureIndex : int] : double

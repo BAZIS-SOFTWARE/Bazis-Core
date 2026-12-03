@@ -43,9 +43,6 @@ namespace MaterialDB.MaterialData
         }
 
         /// <inheritdoc/>
-        public override MediumKind Medium => MediumKind.Solid;
-
-        /// <inheritdoc/>
         protected override MaterialDBItem CreateEmpty(string name)
         {
             return new SolidMaterialItem() { Name = name };

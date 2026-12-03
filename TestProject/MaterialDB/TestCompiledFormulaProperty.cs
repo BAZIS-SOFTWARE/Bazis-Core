@@ -1,5 +1,5 @@
-using MaterialDB.Core;
 using MaterialDB.MaterialProperties;
+using MaterialDB.Materials;
 using MaterialDB.State;
 
 namespace TestProject_test.MaterialDB

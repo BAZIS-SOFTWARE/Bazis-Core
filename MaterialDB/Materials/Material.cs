@@ -3,7 +3,7 @@ using MaterialDB.MaterialData;
 using MaterialDB.MaterialProperties;
 using MaterialDB.State;
 
-namespace MaterialDB.Core
+namespace MaterialDB.Materials
 {
     public abstract class Material<TState> where TState : IMaterialState
     {

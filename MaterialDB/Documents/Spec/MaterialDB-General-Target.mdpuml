@@ -13,7 +13,6 @@ caption Проектная модель; описание — MaterialDB-Spec.md
 
 abstract class "MaterialDBItem" as Material {
   + Name : string
-  + Medium : MediumKind
 }
 class "SolidMaterialItem" as Solid {
   + MaterialModel : MaterialModel
@@ -23,9 +22,7 @@ class "SolidMaterialItem" as Solid {
 class "LiquidMaterialItem" as Liquid {
   + ReferencePressure : double
 }
-class "GasMaterialItem" as Gas {
-  + ReferencePressure : double
-}
+class "GasMaterial" as Gas <<reference>>
 class "Chemical composition" as Chemical <<provisional>>
 class "Austenite grain data" as Grain <<provisional>>
 class "PhaseComposition" as Phases <<reference>>
@@ -39,7 +36,6 @@ class "GasViscosity" as Viscosity <<reference>>
 
 Material <|-- Solid
 Material <|-- Liquid
-Material <|-- Gas
 Material --> Chemical : при наличии
 Solid --> Phases : единственный состав
 Solid --> Crystallization : при наличии
@@ -50,7 +46,7 @@ Gas ..> Density : активный вариант
 Gas ..> Viscosity : активный вариант
 
 note right of Material
-  Medium определяется типом материала.
+  Среду определяет класс материала.
   General не хранит DataTable в целевой модели.
 end note
 note bottom of Solid
@@ -67,8 +63,8 @@ note bottom of Grain
   Q, A, n сохраняются без потерь.
 end note
 note bottom of Gas
-  Вид плотности и вязкости принадлежит
-  активным моделям, не вторым флагам.
+  Расчётная модель газа.
+  Газовые записи прежнего .jsf отклоняются.
 end note
 
 legend bottom

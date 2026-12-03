@@ -90,13 +90,9 @@ namespace MaterialDB.MaterialData
         /// </summary>
         MaterialModel,
         /// <summary>
-        /// Агрегатное состояние
-        /// </summary>
-        MediumKind,
-        /// <summary>
         /// Модель плотности
         /// </summary>
-        DensityModel,
+        DensityModel = 13,
         /// <summary>
         /// Молярная масса. Отдельной записи нет: молярная масса — строка «M» в «Модели плотности».
         /// </summary>

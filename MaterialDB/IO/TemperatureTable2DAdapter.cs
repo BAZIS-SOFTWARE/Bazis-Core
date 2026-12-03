@@ -1,5 +1,5 @@
 using System.Data;
-using MaterialDB.MaterialProperties;
+using MaterialDB.Interfaces;
 using MaterialDB.State;
 
 namespace MaterialDB.IO;

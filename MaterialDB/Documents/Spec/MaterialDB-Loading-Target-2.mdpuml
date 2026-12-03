@@ -17,12 +17,23 @@ package "MaterialDB.IO" {
   }
 }
 
-package "MaterialDB.MaterialProperties" {
+package "MaterialDB.Interfaces" {
   interface "ITemperatureTable2DSource<TState>" as TableSource {
     ~ Table : TemperatureTable2D
   }
-  class GasTable2DProperty
-  class LiquidViscosityTableProperty
+}
+
+package "MaterialDB.MaterialProperties" {
+  interface "IMaterialProperty<TState>" as Property {
+    + Evaluate(in state : TState) : double
+  }
+  class "Tabled2DProperty<TState>" as TabledProperty {
+    - _getSecondCoordinate : Func<TState, double?>
+    + Tabled2DProperty(temperatures, secondAxis, values, secondAxisName, getSecondCoordinate, minimumAxisValue)
+  }
+}
+
+package "MaterialDB.Core" {
   class TemperatureTable2D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ SecondAxis : ReadOnlySpan<double>
@@ -32,11 +43,17 @@ package "MaterialDB.MaterialProperties" {
 }
 
 TemperatureTable2DAdapter ..> TableSource : получает таблицу
-TableSource <|.. GasTable2DProperty
-TableSource <|.. LiquidViscosityTableProperty
+TableSource <|.. TabledProperty
+Property <|.. TabledProperty
 TableSource ..> TemperatureTable2D : Table
-GasTable2DProperty *-- TemperatureTable2D : давление
-LiquidViscosityTableProperty *-- TemperatureTable2D : скорость сдвига
+TabledProperty *-- TemperatureTable2D : таблица
+note bottom of TabledProperty
+  Температура берётся из состояния.
+  Вторая координата задаётся делегатом.
+  Для давления используется state.Pressure.
+  Для вязкости используется state.ShearRate,
+  минимальный узел второй оси равен 0.
+end note
 
 legend bottom
   Строки соответствуют температурным узлам.

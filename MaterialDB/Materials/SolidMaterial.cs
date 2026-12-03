@@ -4,7 +4,7 @@ using MaterialDB.MaterialData.MetallurgicalData;
 using MaterialDB.MaterialProperties;
 using MaterialDB.State;
 
-namespace MaterialDB.Core
+namespace MaterialDB.Materials
 {
     internal class SolidMaterial : Material<PhaseMaterialState>
     {

@@ -12,7 +12,7 @@ title MaterialDB-Flow-Target — свойства жидкости и газа
 caption Проектная модель; описание — MaterialDB-Spec.md
 
 class "LiquidMaterialItem" as Liquid <<reference>>
-class "GasMaterialItem" as Gas <<reference>>
+class "GasMaterial" as Gas <<reference>>
 class "LiquidHydrodynamicProperties" as LiquidFlow <<details>> {
   + DynamicViscosity : PropertyItem
 }

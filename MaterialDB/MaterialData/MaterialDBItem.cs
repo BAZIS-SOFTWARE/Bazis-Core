@@ -9,7 +9,7 @@ namespace MaterialDB.MaterialData
 {
     /// <summary>
     /// Материал: общие данные, тепловые свойства и контейнер категорий.
-    /// Состав остальных свойств определяет среда: твёрдое тело, жидкость или газ.
+    /// Состав остальных свойств определяет среда: твёрдое тело или жидкость.
     /// </summary>
     [Serializable]
     [JsonConverter(typeof(MaterialDBItemConverter))]
@@ -68,31 +68,15 @@ namespace MaterialDB.MaterialData
         }
 
         /// <summary>
-        /// Среда материала. Её определяет тип класса.
-        /// </summary>
-        [JsonIgnore]
-        public abstract MediumKind Medium { get; }
-
-        /// <summary>
         /// Есть ли «Структура» хотя бы с одной фазой.
         /// </summary>
         [JsonIgnore]
         public bool HasMetallurgy => GetPhases().Any();
 
         /// <summary>
-        /// Категория вязкости, сжимаемости и расширения среды: Gas для газа, Fluid для остальных.
-        /// </summary>
-        internal CategoryEnum FluidCategory => Medium == MediumKind.Gas ? CategoryEnum.Gas : CategoryEnum.Fluid;
-
-        /// <summary>
         /// «Модель плотности»; если записи нет — Table.
         /// </summary>
         internal DensityModel DensityModel => TryGetGeneralValue("Модель плотности", out var value) ? (DensityModel)(int)value : DensityModel.Table;
-
-        /// <summary>
-        /// «Модель вязкости»; если записи нет — Table.
-        /// </summary>
-        internal ViscosityModel ViscosityModel => TryGetGeneralValue("Модель вязкости", out var value) ? (ViscosityModel)(int)value : ViscosityModel.Table;
 
         /// <summary>
         /// Создаёт пустой материал той же среды с заданным именем: без категорий и свойств.
@@ -121,39 +105,8 @@ namespace MaterialDB.MaterialData
         }
 
         /// <summary>
-        /// Значение параметра модели — строки записи «Параметр»/«Значение» в «Общих сведениях»
-        /// (например, «M» в «Модели плотности», «μ0» в «Модели вязкости»).
-        /// </summary>
-        internal bool TryGetModelParameter(string recordName, string parameter, out double value)
-        {
-            value = 0;
-            if (!CategoryData.ContainsKey(CategoryDic[CategoryEnum.General]))
-                return false;
-
-            var properties = this[CategoryEnum.General].PropertyData;
-            if (!properties.ContainsKey(recordName))
-                return false;
-
-            var table = properties[recordName].DataTable;
-            if (table == null || !table.Columns.Contains("Параметр") || !table.Columns.Contains("Значение"))
-                return false;
-
-            foreach (DataRow row in table.Rows)
-            {
-                var cell = row["Значение"];
-                if (row["Параметр"].ToString() != parameter || cell is DBNull)
-                    continue;
-
-                value = Convert.ToDouble(cell);
-                return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
         /// Значение записи «Общих сведений» из первой строки: колонка «Значение», если она есть
-        /// (запись «Параметр»/«Значение», например «Модель вязкости»), иначе первая колонка.
+        /// иначе первая колонка.
         /// </summary>
         internal bool TryGetGeneralValue(string propertyName, out double value)
         {
@@ -223,8 +176,7 @@ namespace MaterialDB.MaterialData
         }
 
         /// <summary>
-        /// Добавляет «Общие сведения». У жидкости и газа записывает «Агрегатное состояние» —
-        /// по нему загрузчик выбирает класс материала; у твёрдого тела записи нет.
+        /// Добавляет категорию «Общие сведения».
         /// </summary>
         protected void AddGeneralProps()
         {
@@ -232,9 +184,6 @@ namespace MaterialDB.MaterialData
                 return;
 
             CategoryData.Add("Общие сведения", new Category() { Name = "Общие сведения" });
-
-            if (Medium != MediumKind.Solid)
-                AddGeneralValue("Агрегатное состояние", typeof(int), (int)Medium);
         }
 
         /// <summary>
