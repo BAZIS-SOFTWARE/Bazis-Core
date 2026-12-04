@@ -19,7 +19,7 @@ namespace TestProject_test.MaterialDB
         public void FluidTemperatureFormulaUsesCurrentState(string expression, double initial, double updated)
         {
             var property = _factory.CreateFluidProperty(expression);
-            var state = new TestFluidState { Temperature = 4.0 };
+            var state = new FluidMaterialState { Temperature = 4.0 };
 
             Assert.AreEqual(expression, property.ExpressionText);
             Assert.AreEqual(initial, property.Evaluate(state), 1e-12);
@@ -37,7 +37,7 @@ namespace TestProject_test.MaterialDB
             var phase = new FluidMaterialPhase("gas", formula, constant, constant, constant);
             var phases = new[] { phase };
             var gas = new FluidMaterial("Test gas", phases);
-            var state = new TestFluidState { Temperature = temperature, Pressure = pressure };
+            var state = new FluidMaterialState { Temperature = temperature, Pressure = pressure };
 
             Assert.AreSame(phase, gas.Phases[0]);
             Assert.AreSame(formula, phase.Density);
@@ -50,7 +50,7 @@ namespace TestProject_test.MaterialDB
         public void LiquidViscosityFormulaUsesShearRate(double shearRate, double expected)
         {
             var property = _factory.CreateFluidProperty("0.1 * T + 0.5 * ShearRate", allowShearRate: true);
-            var state = new TestFluidState { Temperature = 20.0, ShearRate = shearRate };
+            var state = new FluidMaterialState { Temperature = 20.0, ShearRate = shearRate };
 
             Assert.AreEqual(expected, property.Evaluate(state), 1e-12);
         }
@@ -64,7 +64,7 @@ namespace TestProject_test.MaterialDB
         {
             var dependent = _factory.CreateFluidProperty("0.1 * T + ShearRate", allowShearRate: true);
             var independent = _factory.CreateFluidProperty("0.1 * T", allowShearRate: true);
-            var state = new TestFluidState { Temperature = 20.0, Pressure = double.NaN, ShearRate = shearRate };
+            var state = new FluidMaterialState { Temperature = 20.0, Pressure = double.NaN, ShearRate = shearRate };
 
             var exception = Assert.ThrowsException<ArgumentException>(() => dependent.Evaluate(state));
             StringAssert.Contains(exception.Message, "ShearRate");
@@ -77,7 +77,7 @@ namespace TestProject_test.MaterialDB
         public void FormulaRejectsNonFinitePressureWhenUsed(double pressure)
         {
             var property = _factory.CreateFluidProperty("P + T");
-            var state = new TestFluidState { Temperature = 20.0, Pressure = pressure };
+            var state = new FluidMaterialState { Temperature = 20.0, Pressure = pressure };
 
             var exception = Assert.ThrowsException<ArgumentException>(() => property.Evaluate(state));
             StringAssert.Contains(exception.Message, "'P'");
@@ -112,12 +112,10 @@ namespace TestProject_test.MaterialDB
         public void FormulaRejectsNonFiniteResultDuringEvaluation(string expression)
         {
             var property = _factory.CreateFluidProperty(expression);
-            var state = new TestFluidState { Temperature = 1.0 };
+            var state = new FluidMaterialState { Temperature = 1.0 };
 
             var exception = Assert.ThrowsException<ArithmeticException>(() => property.Evaluate(state));
             StringAssert.Contains(exception.Message, expression);
         }
-
-        private sealed class TestFluidState : FluidMaterialState { }
     }
 }

@@ -28,8 +28,8 @@ namespace TestProject_test.MaterialDB
             var replacement = adapter.BuildProperty(table);
             table.Rows[0][column] = 100.0;
 
-            var cold = new TestFluidState { Temperature = 300.0 };
-            var hot = new TestFluidState { Temperature = 400.0 };
+            var cold = new FluidMaterialState { Temperature = 300.0 };
+            var hot = new FluidMaterialState { Temperature = 400.0 };
             Assert.AreEqual(initialValue, original.Evaluate(cold));
             Assert.AreEqual(editedValue, replacement.Evaluate(cold));
             Assert.AreEqual(editedValue, replacement.Evaluate(hot));
@@ -48,7 +48,7 @@ namespace TestProject_test.MaterialDB
             editedRow.BeginEdit();
             editedRow[0] = 20.0;
 
-            var state = new TestFluidState { Temperature = 300.0 };
+            var state = new FluidMaterialState { Temperature = 300.0 };
             var beforeCommit = adapter.BuildProperty(table);
             Assert.AreEqual(5.0, beforeCommit.Evaluate(state));
 
@@ -110,7 +110,5 @@ namespace TestProject_test.MaterialDB
             var exception = Assert.ThrowsException<ArgumentException>(() => adapter.BuildProperty(table));
             Assert.AreEqual("value", exception.ParamName);
         }
-
-        private sealed class TestFluidState : FluidMaterialState { }
     }
 }

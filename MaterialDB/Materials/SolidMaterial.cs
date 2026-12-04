@@ -4,7 +4,7 @@ using MaterialDB.State;
 
 namespace MaterialDB.Materials
 {
-    internal class SolidMaterial : Material<PhaseMaterialState>
+    public class SolidMaterial : Material<PhaseMaterialState>
     {
         public IReadOnlyList<MetallurgyReaction> Reactions { get; }
         public HardnessModel? HardnessModel { get; private set; }

@@ -39,7 +39,10 @@ package "MaterialDB.State" {
     + Temperature : double [get, set]
   }
   abstract class MaterialState
-  abstract class FluidMaterialState
+  class FluidMaterialState {
+    + FluidMaterialState()
+    + FluidMaterialState(temperature : double, phases : IReadOnlyList<MaterialPhase>)
+  }
   abstract class PhaseMaterialState {
     - _phaseFractions : double[]
     + PhaseFractions : ReadOnlyMemory<double>

@@ -59,7 +59,7 @@ namespace TestProject_test.MaterialDB
             var replacement = adapter.BuildProperty(table, createGasProperty);
             table.Rows[1][pressureColumn] = 11.0;
 
-            var state = new TestFluidState { Temperature = 350.0, Pressure = 300.0 };
+            var state = new FluidMaterialState { Temperature = 350.0, Pressure = 300.0 };
             Assert.AreEqual(5.0, original.Evaluate(state));
             Assert.AreEqual(5.5, replacement.Evaluate(state));
         }
@@ -79,7 +79,7 @@ namespace TestProject_test.MaterialDB
             shearRateColumn.ExtendedProperties[TemperatureTable2DAdapter.AxisValueKey] = 20.0;
             var replacement = adapter.BuildProperty(table, createLiquidViscosityProperty);
 
-            var state = new TestFluidState { Temperature = 350.0, ShearRate = 10.0 };
+            var state = new FluidMaterialState { Temperature = 350.0, ShearRate = 10.0 };
             Assert.AreEqual(5.0, original.Evaluate(state));
             Assert.AreEqual(3.5, replacement.Evaluate(state));
         }
@@ -151,7 +151,5 @@ namespace TestProject_test.MaterialDB
             var property = new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
             return adapter.CreateTable(property);
         }
-
-        private sealed class TestFluidState : FluidMaterialState { }
     }
 }
