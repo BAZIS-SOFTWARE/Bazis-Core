@@ -11,7 +11,7 @@ public sealed class TemperatureTable1DAdapter
     /// <summary>
     /// Создаёт редактируемую таблицу из температурных узлов и значений.
     /// </summary>
-    public DataTable CreateTable(TemperatureTable1D sourceTable)
+    public DataTable CreateTable(Table1D sourceTable)
     {
         ArgumentNullException.ThrowIfNull(sourceTable);
 
@@ -30,7 +30,7 @@ public sealed class TemperatureTable1DAdapter
     /// <summary>
     /// Создаёт температурную таблицу из текущих строк с сохранением их порядка.
     /// </summary>
-    public TemperatureTable1D BuildTable(DataTable table)
+    public Table1D BuildTable(DataTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
 
@@ -66,6 +66,6 @@ public sealed class TemperatureTable1DAdapter
             values[i] = value.Value;
         }
 
-        return new TemperatureTable1D(temperatures, values);
+        return new Table1D(temperatures, values);
     }
 }

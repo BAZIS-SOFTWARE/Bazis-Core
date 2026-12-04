@@ -8,5 +8,5 @@ namespace MaterialDB.Interfaces;
 /// </summary>
 public interface ITemperatureTable2DSource<TState> where TState : IMaterialState
 {
-    internal TemperatureTable2D Table { get; }
+    internal Table2D Table { get; }
 }

@@ -1,9 +1,9 @@
 namespace MaterialDB.MaterialData.MetallurgicalData
 {
     /// <summary>
-    /// Имя фазы и её начальная массовая доля в материале.
+    /// Имя фазы и её начальная объёмная доля в материале.
     /// </summary>
-    public sealed record PhaseDefinition(string Name, double InitialMassFraction)
+    public sealed record PhaseDefinition(string Name, double InitialFraction)
     {
         internal const double FractionSumTolerance = 1e-6;
     }

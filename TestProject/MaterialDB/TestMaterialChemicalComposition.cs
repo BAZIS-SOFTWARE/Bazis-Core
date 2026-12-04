@@ -9,19 +9,15 @@ namespace TestProject_test.MaterialDB
     public class TestMaterialChemicalComposition
     {
         [TestMethod]
-        [DataRow(true)]
-        [DataRow(false)]
-        public void FluidMaterialUsesDefaultOrCopiesSuppliedComposition(bool isGas)
+        public void FluidMaterialUsesDefaultOrCopiesSuppliedComposition()
         {
             var property = new ConstantProperty<FluidMaterialState>(1.0);
+            var phase = new FluidMaterialPhase("phase", property, property, property, property);
+            var phases = new[] { phase };
             var source = new Dictionary<ChemElement, float> { [ChemElement.C] = 0.18f };
 
-            FluidMaterial defaultMaterial = isGas
-                ? new GasMaterial("Gas", 0.03, property, property, property, property)
-                : new LiquidMaterial("Liquid", true, property, property, property, property);
-            FluidMaterial configuredMaterial = isGas
-                ? new GasMaterial("Gas", 0.03, property, property, property, property, source)
-                : new LiquidMaterial("Liquid", true, property, property, property, property, source);
+            var defaultMaterial = new FluidMaterial("Fluid", phases);
+            var configuredMaterial = new FluidMaterial("Fluid", phases, source);
             source[ChemElement.C] = 0.2f;
 
             var elementCount = Enum.GetValues<ChemElement>().Length - 1;
@@ -38,7 +34,9 @@ namespace TestProject_test.MaterialDB
         public void UpdateReplacesCompositionWithAnIndependentCopy()
         {
             var property = new ConstantProperty<FluidMaterialState>(1.0);
-            var material = new GasMaterial("Gas", 0.03, property, property, property, property);
+            var phase = new FluidMaterialPhase("phase", property, property, property, property);
+            var phases = new[] { phase };
+            var material = new FluidMaterial("Gas", phases);
             var previous = material.ChemicalComposition;
             var source = new Dictionary<ChemElement, float> { [ChemElement.C] = 0.18f };
 
@@ -57,7 +55,9 @@ namespace TestProject_test.MaterialDB
         public void UpdateRejectsInvalidContentBeforeReplacingComposition(float invalidContent)
         {
             var property = new ConstantProperty<FluidMaterialState>(1.0);
-            var material = new LiquidMaterial("Liquid", true, property, property, property, property);
+            var phase = new FluidMaterialPhase("phase", property, property, property, property);
+            var phases = new[] { phase };
+            var material = new FluidMaterial("Liquid", phases);
             var previous = material.ChemicalComposition;
             var source = new Dictionary<ChemElement, float> { [ChemElement.C] = 0.18f, [ChemElement.Si] = invalidContent };
 

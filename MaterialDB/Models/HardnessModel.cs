@@ -1,7 +1,7 @@
 using MaterialDB.MaterialData;
 using MaterialDB.State;
 
-namespace MaterialDB.MaterialProperties
+namespace MaterialDB.Models
 {
     /// <summary>
     /// Модель твердости Куркина для низколегированных сталей.

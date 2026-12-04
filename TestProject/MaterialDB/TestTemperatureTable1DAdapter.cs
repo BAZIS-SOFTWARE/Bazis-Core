@@ -16,7 +16,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 400.0 };
             var values = new[] { 1000.0, 1200.0 };
-            var original = new TemperatureTable1D(temperatures, values);
+            var original = new Table1D(temperatures, values);
             var table = adapter.CreateTable(original);
             var temperatureColumn = table.Columns[TemperatureTable1DAdapter.TemperatureColumn]!;
             var valueColumn = table.Columns[TemperatureTable1DAdapter.ValueColumn]!;
@@ -42,7 +42,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 350.0, 400.0 };
             var values = new[] { 1000.0, 1800.0, 1200.0 };
-            var original = new TemperatureTable1D(temperatures, values);
+            var original = new Table1D(temperatures, values);
             var table = adapter.CreateTable(original);
             table.AcceptChanges();
             table.Rows[1].Delete();
@@ -66,7 +66,7 @@ namespace TestProject_test.MaterialDB
         {
             var temperatures = new[] { 300.0, 400.0 };
             var values = new[] { 1000.0, 1200.0 };
-            var sourceTable = new TemperatureTable1D(temperatures, values);
+            var sourceTable = new Table1D(temperatures, values);
             var table = adapter.CreateTable(sourceTable);
             table.Rows[1][columnName] = DBNull.Value;
 

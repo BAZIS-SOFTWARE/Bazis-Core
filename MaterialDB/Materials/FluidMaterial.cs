@@ -1,74 +1,130 @@
-﻿using MaterialDB.MaterialData;
-using MaterialDB.MaterialProperties;
+using MaterialDB.MaterialData;
 using MaterialDB.State;
 
 namespace MaterialDB.Materials
 {
-    // 2. Базовый класс для газов и жидкостей (гидродинамика)
-    public abstract class FluidMaterial : Material<FluidMaterialState>
+    public class FluidMaterial : Material<FluidMaterialState>
     {
-        public IMaterialProperty<FluidMaterialState> DynamicViscosity { get; }
-        public IMaterialProperty<FluidMaterialState> ThermalConductivity { get; }
-
-        protected FluidMaterial(string name, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity)
-            : this(name, density, specificHeat, thermalConductivity, dynamicViscosity, null)
+        /// <summary>
+        /// Вычисляет плотность смеси с учётом основания долей фаз.
+        /// </summary>
+        public override double GetDensity(in FluidMaterialState state)
         {
+            var fractions = GetValidatedPhaseFractions(state);
+            var sum = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                if (Phases[i] is not FluidMaterialPhase phase)
+                    throw new InvalidOperationException("A fluid material must contain fluid phases.");
+
+                var density = phase.Density.Evaluate(state);
+                if (!double.IsFinite(density) || density <= 0.0)
+                    throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                sum += FractionBasis == FractionBasis.Volume ? fraction * density : fraction / density;
+            }
+
+            var result = FractionBasis == FractionBasis.Volume ? sum : 1.0 / sum;
+            if (!double.IsFinite(result) || result <= 0.0)
+                throw new InvalidOperationException("The effective density must be finite and positive.");
+
+            return result;
         }
 
         /// <summary>
-        /// Задаёт свойства и химический состав газа или жидкости.
+        /// Вычисляет удельную массовую теплоёмкость смеси с учётом основания долей фаз.
         /// </summary>
-        protected FluidMaterial(string name, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition)
-            : base(name, density, specificHeat, chemicalComposition)
+        public override double GetSpecificHeat(in FluidMaterialState state)
         {
-            DynamicViscosity = dynamicViscosity;
-            ThermalConductivity = thermalConductivity;
-        }
+            var fractions = GetValidatedPhaseFractions(state);
+            var weightedHeat = 0.0;
+            var totalMass = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
 
-        // Вспомогательный метод: кинематическая вязкость вычисляется автоматически
-        public double GetKinematicViscosity(in FluidMaterialState state)
-        {
-            return DynamicViscosity.Evaluate(state) / Density.Evaluate(state);
-        }
-    }
+                if (Phases[i] is not FluidMaterialPhase phase)
+                    throw new InvalidOperationException("A fluid material must contain fluid phases.");
 
-    // 3. Газ
-    public class GasMaterial : FluidMaterial
-    {
-        public double MolarMass { get; }
+                var heat = phase.SpecificHeat.Evaluate(state);
+                if (!double.IsFinite(heat) || heat < 0.0)
+                    throw new InvalidOperationException("Phase specific heat must be finite and nonnegative.");
 
-        public GasMaterial(string name, double molarMass, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity)
-            : this(name, molarMass, density, specificHeat, thermalConductivity, dynamicViscosity, null)
-        {
+                var mass = fraction;
+                if (FractionBasis == FractionBasis.Volume)
+                {
+                    var density = phase.Density.Evaluate(state);
+                    if (!double.IsFinite(density) || density <= 0.0)
+                        throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                    mass *= density;
+                }
+
+                weightedHeat += mass * heat;
+                totalMass += mass;
+            }
+
+            var result = FractionBasis == FractionBasis.Volume ? weightedHeat / totalMass : weightedHeat;
+            if (!double.IsFinite(totalMass) || totalMass <= 0.0 || !double.IsFinite(result))
+                throw new InvalidOperationException("The effective specific heat must be finite and the mass weight must be finite and positive.");
+
+            return result;
         }
 
         /// <summary>
-        /// Задаёт свойства и химический состав газа.
+        /// Вычисляет теплопроводность смеси арифметическим усреднением по объёмным долям фаз.
         /// </summary>
-        public GasMaterial(string name, double molarMass, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition)
-            : base(name, density, specificHeat, thermalConductivity, dynamicViscosity, chemicalComposition)
+        public double GetThermalConductivity(in FluidMaterialState state)
         {
-            MolarMass = molarMass;
-        }
-    }
+            var fractions = GetValidatedPhaseFractions(state);
+            var volumeWeightSum = 0.0;
+            var weightedConductivity = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
 
-    // 4. Жидкость (ньютоновская и неньютоновская)
-    public class LiquidMaterial : FluidMaterial
-    {
-        public bool IsNewtonian { get; }
+                if (Phases[i] is not FluidMaterialPhase phase)
+                    throw new InvalidOperationException("A fluid material must contain fluid phases.");
 
-        public LiquidMaterial(string name, bool isNewtonian, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity)
-            : this(name, isNewtonian, density, specificHeat, thermalConductivity, dynamicViscosity, null)
-        {
+                var conductivity = phase.ThermalConductivity.Evaluate(state);
+                if (!double.IsFinite(conductivity) || conductivity < 0.0)
+                    throw new InvalidOperationException("Phase thermal conductivity must be finite and nonnegative.");
+
+                var phaseVolume = fraction;
+                if (FractionBasis == FractionBasis.Mass)
+                {
+                    var density = phase.Density.Evaluate(state);
+                    if (!double.IsFinite(density) || density <= 0.0)
+                        throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                    phaseVolume /= density;
+                }
+
+                volumeWeightSum += phaseVolume;
+                weightedConductivity += phaseVolume * conductivity;
+            }
+
+            var result = FractionBasis == FractionBasis.Mass ? weightedConductivity / volumeWeightSum : weightedConductivity;
+            if (!double.IsFinite(volumeWeightSum) || volumeWeightSum <= 0.0 || !double.IsFinite(result))
+                throw new InvalidOperationException("The effective thermal conductivity must be finite and the volume weight must be finite and positive.");
+
+            return result;
         }
 
         /// <summary>
-        /// Задаёт свойства и химический состав жидкости.
+        /// Задаёт фазы, химический состав и основание долей флюида. По умолчанию доли объёмные.
         /// </summary>
-        public LiquidMaterial(string name, bool isNewtonian, IMaterialProperty<FluidMaterialState> density, IMaterialProperty<FluidMaterialState> specificHeat, IMaterialProperty<FluidMaterialState> thermalConductivity, IMaterialProperty<FluidMaterialState> dynamicViscosity, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition)
-            : base(name, density, specificHeat, thermalConductivity, dynamicViscosity, chemicalComposition)
+        public FluidMaterial(string name, IEnumerable<FluidMaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, FractionBasis fractionBasis = FractionBasis.Volume)
+            : base(name, phases, chemicalComposition, fractionBasis)
         {
-            IsNewtonian = isNewtonian;
         }
     }
 }

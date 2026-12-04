@@ -9,10 +9,10 @@ namespace MaterialDB.MaterialProperties
     /// </summary>
     public sealed class Tabled2DProperty<TState> : IMaterialProperty<TState>, ITemperatureTable2DSource<TState> where TState : IMaterialState
     {
-        private readonly TemperatureTable2D _table;
+        private readonly Table2D _table;
         private readonly Func<TState, double?> _getSecondCoordinate;
 
-        TemperatureTable2D ITemperatureTable2DSource<TState>.Table => _table;
+        Table2D ITemperatureTable2DSource<TState>.Table => _table;
 
         /// <summary>
         /// Создаёт таблицу с температурными строками и узлами второй оси в столбцах.
@@ -25,7 +25,7 @@ namespace MaterialDB.MaterialProperties
                 throw new ArgumentOutOfRangeException(nameof(minimumAxisValue), "The minimum axis value cannot be NaN.");
 
             _getSecondCoordinate = getSecondCoordinate;
-            _table = new TemperatureTable2D(temperatures, secondAxis, values, secondAxisName, nameof(secondAxis), nameof(values), minimumAxisValue);
+            _table = new Table2D(temperatures, secondAxis, values, secondAxisName, nameof(secondAxis), nameof(values), minimumAxisValue);
         }
 
         /// <summary>

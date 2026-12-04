@@ -1,7 +1,7 @@
 using MaterialDB.Core;
 using MaterialDB.State;
 
-namespace MaterialDB.MaterialProperties
+namespace MaterialDB.Models
 {
     public abstract class MetallurgyReaction
     {
@@ -70,12 +70,12 @@ namespace MaterialDB.MaterialProperties
 
     public sealed class KostinenReaction : MetallurgyReaction
     {
-        private readonly TemperatureTable1D _targetFraction;
+        private readonly Table1D _targetFraction;
 
         public KostinenReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures, double[] targetFractions)
             : base(name, sourcePhaseIndex, productPhaseIndex, temperatures)
         {
-            _targetFraction = new TemperatureTable1D(temperatures, targetFractions);
+            _targetFraction = new Table1D(temperatures, targetFractions);
             foreach (var fraction in targetFractions)
             {
                 if (fraction < 0.0 || fraction > 1.0)
@@ -96,7 +96,7 @@ namespace MaterialDB.MaterialProperties
 
     public sealed class AvramiReaction : MetallurgyReaction
     {
-        private readonly TemperatureTable2D _timeToFraction;
+        private readonly Table2D _timeToFraction;
         private readonly double _firstFractionLevel;
         private readonly double _lastFractionLevel;
 
@@ -106,7 +106,7 @@ namespace MaterialDB.MaterialProperties
         public AvramiReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures, double[] fractionLevels, double[,] times)
             : base(name, sourcePhaseIndex, productPhaseIndex, temperatures)
         {
-            _timeToFraction = new TemperatureTable2D(temperatures, fractionLevels, times, "fraction level", nameof(fractionLevels), nameof(times));
+            _timeToFraction = new Table2D(temperatures, fractionLevels, times, "fraction level", nameof(fractionLevels), nameof(times));
 
             _firstFractionLevel = fractionLevels[0];
             _lastFractionLevel = fractionLevels[^1];

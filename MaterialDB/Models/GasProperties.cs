@@ -1,4 +1,5 @@
-﻿using System;
+﻿using MaterialDB.MaterialProperties;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,7 +7,7 @@ using System.Threading.Tasks;
 using MaterialDB.MaterialData.Settings;
 using MaterialDB.State;
 
-namespace MaterialDB.MaterialProperties
+namespace MaterialDB.Models
 {
     // 3. Строго типизированные модели — привязаны только к своему состоянию
     public sealed class IdealGasDensity : IMaterialProperty<FluidMaterialState>

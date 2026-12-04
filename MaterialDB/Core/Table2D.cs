@@ -2,7 +2,7 @@
 
 namespace MaterialDB.Core
 {
-    internal sealed class TemperatureTable2D
+    internal sealed class Table2D
     {
         private readonly string _secondAxisName;
         private readonly double[] _temperatures;
@@ -13,7 +13,7 @@ namespace MaterialDB.Core
         internal ReadOnlySpan<double> SecondAxis => _secondAxis;
         internal double this[int temperatureIndex, int secondAxisIndex] => _values[temperatureIndex, secondAxisIndex];
 
-        public TemperatureTable2D(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
+        public Table2D(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(secondAxis, axisParameterName);

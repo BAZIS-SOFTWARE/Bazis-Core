@@ -1,18 +1,117 @@
-﻿using System;
 using MaterialDB.MaterialData;
-using MaterialDB.MaterialData.MetallurgicalData;
-using MaterialDB.MaterialProperties;
+using MaterialDB.Models;
 using MaterialDB.State;
 
 namespace MaterialDB.Materials
 {
     internal class SolidMaterial : Material<PhaseMaterialState>
     {
-        public OrthotropicProperty<PhaseMaterialState> ThermalConductivity { get; }
-        public SolidMechanicalProperties MechanicalProperties { get; }
-        public IReadOnlyList<PhaseDefinition> Phases { get; }
         public IReadOnlyList<MetallurgyReaction> Reactions { get; }
         public HardnessModel? HardnessModel { get; private set; }
+
+        /// <summary>
+        /// Вычисляет плотность материала по объёмным долям его фаз.
+        /// </summary>
+        public override double GetDensity(in PhaseMaterialState state)
+        {
+            var fractions = GetValidatedPhaseFractions(state);
+            var result = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                if (Phases[i] is not SolidMaterialPhase phase)
+                    throw new InvalidOperationException("A solid material must contain solid phases.");
+
+                var density = phase.Density.Evaluate(state);
+                if (!double.IsFinite(density) || density <= 0.0)
+                    throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                result += fraction * density;
+            }
+
+            if (!double.IsFinite(result) || result <= 0.0)
+                throw new InvalidOperationException("The effective density must be finite and positive.");
+
+            return result;
+        }
+
+        /// <summary>
+        /// Вычисляет удельную массовую теплоёмкость из объёмных долей и плотностей фаз.
+        /// </summary>
+        public override double GetSpecificHeat(in PhaseMaterialState state)
+        {
+            var fractions = GetValidatedPhaseFractions(state);
+            var weightedHeat = 0.0;
+            var totalMass = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                if (Phases[i] is not SolidMaterialPhase phase)
+                    throw new InvalidOperationException("A solid material must contain solid phases.");
+
+                var heat = phase.SpecificHeat.Evaluate(state);
+                var density = phase.Density.Evaluate(state);
+                if (!double.IsFinite(heat) || heat < 0.0)
+                    throw new InvalidOperationException("Phase specific heat must be finite and nonnegative.");
+                if (!double.IsFinite(density) || density <= 0.0)
+                    throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                var mass = fraction * density;
+                weightedHeat += mass * heat;
+                totalMass += mass;
+            }
+
+            var result = weightedHeat / totalMass;
+            if (!double.IsFinite(totalMass) || totalMass <= 0.0 || !double.IsFinite(result))
+                throw new InvalidOperationException("The effective specific heat must be finite and the mass weight must be finite and positive.");
+
+            return result;
+        }
+
+        /// <summary>
+        /// Возвращает теплопроводность вдоль X, Y, Z, усреднённую по объёмным долям фаз.
+        /// Главные оси фаз должны совпадать с главными осями материала.
+        /// </summary>
+        public double[] GetThermalConductivity(in PhaseMaterialState state)
+        {
+            var fractions = GetValidatedPhaseFractions(state);
+            var result = new double[3];
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                if (Phases[i] is not SolidMaterialPhase phase)
+                    throw new InvalidOperationException("A solid material must contain solid phases.");
+
+                var conductivityX = phase.ThermalConductivity.X.Evaluate(state);
+                var conductivityY = phase.ThermalConductivity.Y.Evaluate(state);
+                var conductivityZ = phase.ThermalConductivity.Z.Evaluate(state);
+                if (!double.IsFinite(conductivityX) || conductivityX < 0.0 ||
+                    !double.IsFinite(conductivityY) || conductivityY < 0.0 ||
+                    !double.IsFinite(conductivityZ) || conductivityZ < 0.0)
+                    throw new InvalidOperationException("Phase thermal conductivity must be finite and nonnegative.");
+
+                result[0] += fraction * conductivityX;
+                result[1] += fraction * conductivityY;
+                result[2] += fraction * conductivityZ;
+            }
+
+            for (var i = 0; i < result.Length; i++)
+            {
+                if (!double.IsFinite(result[i]))
+                    throw new InvalidOperationException("The effective thermal conductivity must be finite.");
+            }
+
+            return result;
+        }
 
         public bool UseHardnessModel
         {
@@ -27,47 +126,11 @@ namespace MaterialDB.Materials
         }
 
         /// <summary>
-        /// Задаёт свойства, реакции, химический и фазовый состав твёрдого материала.
-        /// По умолчанию материал содержит одну фазу, а модель твердости выключена.
+        /// Задаёт структурные фазы, реакции и химический состав твёрдого материала.
         /// </summary>
-        public SolidMaterial(string name, IMaterialProperty<PhaseMaterialState> density, IMaterialProperty<PhaseMaterialState> specificHeat, OrthotropicProperty<PhaseMaterialState> thermalConductivity, SolidMechanicalProperties mechanicalProperties, IEnumerable<MetallurgyReaction>? reactions = null, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, bool useHardnessModel = false, PhaseData? phases = null)
-            : base(name, density, specificHeat, chemicalComposition)
+        public SolidMaterial(string name, IEnumerable<SolidMaterialPhase> phases, IEnumerable<MetallurgyReaction>? reactions = null, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, bool useHardnessModel = false)
+            : base(name, phases, chemicalComposition, FractionBasis.Volume)
         {
-            ThermalConductivity = thermalConductivity ?? throw new ArgumentNullException(nameof(thermalConductivity));
-            MechanicalProperties = mechanicalProperties ?? throw new ArgumentNullException(nameof(mechanicalProperties));
-
-            var phaseDefinitions = new PhaseDefinition[phases?.Count ?? 1];
-            if (phases is null)
-            {
-                phaseDefinitions[0] = new PhaseDefinition("phase", 1.0);
-            }
-            else
-            {
-                if (phaseDefinitions.Length == 0)
-                    throw new ArgumentException("The material must contain at least one phase.", nameof(phases));
-
-                var phaseNames = new HashSet<string>(StringComparer.Ordinal);
-                var totalFraction = 0.0;
-                for (var i = 0; i < phaseDefinitions.Length; i++)
-                {
-                    var phase = phases[i];
-                    if (phase is null || string.IsNullOrWhiteSpace(phase.Name) || !phaseNames.Add(phase.Name))
-                        throw new ArgumentException("Phase names must be nonempty and unique.", nameof(phases));
-
-                    var fraction = phase.Value;
-                    if (!float.IsFinite(fraction) || fraction < 0.0f || fraction > 1.0f)
-                        throw new ArgumentException("Initial mass fractions must be finite and between zero and one.", nameof(phases));
-
-                    phaseDefinitions[i] = new PhaseDefinition(phase.Name, fraction);
-                    totalFraction += fraction;
-                }
-
-                if (Math.Abs(totalFraction - 1.0) > PhaseDefinition.FractionSumTolerance)
-                    throw new ArgumentException("Initial mass fractions must sum to one within 1e-6.", nameof(phases));
-            }
-
-            Phases = Array.AsReadOnly(phaseDefinitions);
-
             var reactionArray = reactions?.ToArray() ?? Array.Empty<MetallurgyReaction>();
             if (Array.IndexOf(reactionArray, null) >= 0)
                 throw new ArgumentException("The reaction collection must not contain null entries.", nameof(reactions));

@@ -1,5 +1,6 @@
 using MaterialDB.Core;
 using MaterialDB.MaterialData.MetallurgicalData;
+using MaterialDB.Materials;
 
 namespace MaterialDB.State
 {
@@ -24,6 +25,14 @@ namespace MaterialDB.State
         /// Задаёт температуру и начальные доли фаз в упругопластическом состоянии.
         /// </summary>
         public ElastoplasticSolidMaterialState(double temperature, IReadOnlyList<PhaseDefinition> phases)
+            : base(temperature, phases)
+        {
+        }
+
+        /// <summary>
+        /// Задаёт температуру и начальные доли из списка фаз материала.
+        /// </summary>
+        public ElastoplasticSolidMaterialState(double temperature, IReadOnlyList<MaterialPhase> phases)
             : base(temperature, phases)
         {
         }

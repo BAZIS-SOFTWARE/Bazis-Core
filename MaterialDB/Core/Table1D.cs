@@ -2,7 +2,7 @@
 
 namespace MaterialDB.Core
 {
-    public sealed class TemperatureTable1D
+    public sealed class Table1D
     {
         private readonly double[] _temperatures;
         private readonly double[] _values;
@@ -10,7 +10,7 @@ namespace MaterialDB.Core
         internal ReadOnlySpan<double> Temperatures => _temperatures;
         internal double this[int temperatureIndex] => _values[temperatureIndex];
 
-        public TemperatureTable1D(double[] temperatures, double[] values)
+        public Table1D(double[] temperatures, double[] values)
         {
             ArgumentNullException.ThrowIfNull(temperatures);
             ArgumentNullException.ThrowIfNull(values);

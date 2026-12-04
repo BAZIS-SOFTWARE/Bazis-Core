@@ -14,7 +14,7 @@ caption Проектная модель; описание — MaterialDB-Spec.md
 abstract class "MaterialDBItem" as Material
 class "SolidMaterialItem" as Solid
 class "LiquidMaterialItem" as Liquid
-class "GasMaterial" as Gas <<reference>>
+class "FluidMaterial" as Gas <<reference>>
 
 abstract class "PropertyItem" as Table <<details>>
 note bottom of Table

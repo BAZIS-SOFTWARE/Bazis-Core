@@ -22,7 +22,7 @@ class "SolidMaterialItem" as Solid {
 class "LiquidMaterialItem" as Liquid {
   + ReferencePressure : double
 }
-class "GasMaterial" as Gas <<reference>>
+class "FluidMaterial" as Gas <<reference>>
 class "Chemical composition" as Chemical <<provisional>>
 class "Austenite grain data" as Grain <<provisional>>
 class "PhaseComposition" as Phases <<reference>>

@@ -34,11 +34,14 @@ namespace TestProject_test.MaterialDB
         {
             var formula = _factory.CreateFluidProperty("P / (T + 273.15)");
             var constant = new ConstantProperty<FluidMaterialState>(1.0);
-            var gas = new GasMaterial("Test gas", 0.029, formula, constant, constant, constant);
+            var phase = new FluidMaterialPhase("gas", formula, constant, constant, constant);
+            var phases = new[] { phase };
+            var gas = new FluidMaterial("Test gas", phases);
             var state = new TestFluidState { Temperature = temperature, Pressure = pressure };
 
-            Assert.AreSame(formula, gas.Density);
-            Assert.AreEqual(pressure / (temperature + 273.15), gas.Density.Evaluate(state), 1e-12);
+            Assert.AreSame(phase, gas.Phases[0]);
+            Assert.AreSame(formula, phase.Density);
+            Assert.AreEqual(pressure / (temperature + 273.15), phase.Density.Evaluate(state), 1e-12);
         }
 
         [TestMethod]

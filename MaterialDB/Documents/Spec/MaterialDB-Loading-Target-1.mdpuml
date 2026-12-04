@@ -10,21 +10,21 @@ title MaterialDB-Loading-Target-1 — обмен температурной та
 
 package "MaterialDB.IO" {
   class TemperatureTable1DAdapter {
-    + CreateTable(sourceTable : TemperatureTable1D) : DataTable
-    + BuildTable(table : DataTable) : TemperatureTable1D
+    + CreateTable(sourceTable : Table1D) : DataTable
+    + BuildTable(table : DataTable) : Table1D
   }
 }
 
 package "MaterialDB.Core" {
-  class TemperatureTable1D {
+  class Table1D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ this[temperatureIndex : int] : double
-    + TemperatureTable1D(temperatures : double[], values : double[])
+    + Table1D(temperatures : double[], values : double[])
     + Evaluate(temperature : double) : double
   }
 }
 
-TemperatureTable1DAdapter ..> TemperatureTable1D : читает узлы и создаёт таблицу
+TemperatureTable1DAdapter ..> Table1D : читает узлы и создаёт таблицу
 
 legend bottom
   Столбцы DataTable: Temperature (double), Value (double).

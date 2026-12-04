@@ -311,7 +311,7 @@ namespace MaterialDB.MaterialData
         }
 
         /// <summary>
-        /// Добавляет «Структуру»: фазы и их массовые доли.
+        /// Добавляет «Структуру»: фазы и их объёмные доли.
         /// </summary>
         private void AddPhaseData(PhaseData phases)
         {

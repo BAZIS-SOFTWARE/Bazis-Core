@@ -1,6 +1,5 @@
 ﻿using System.Collections.ObjectModel;
 using MaterialDB.MaterialData;
-using MaterialDB.MaterialProperties;
 using MaterialDB.State;
 
 namespace MaterialDB.Materials
@@ -10,31 +9,80 @@ namespace MaterialDB.Materials
         private volatile IReadOnlyDictionary<ChemElement, float> _chemicalComposition;
 
         public string Name { get; }
-        public IMaterialProperty<TState> Density { get; }
-        public IMaterialProperty<TState> SpecificHeat { get; }
+        public IReadOnlyList<MaterialPhase> Phases { get; }
+        public FractionBasis FractionBasis { get; }
         public IReadOnlyDictionary<ChemElement, float> ChemicalComposition => _chemicalComposition;
 
         /// <summary>
-        /// Создаёт материал с нулевым содержанием каждого элемента по умолчанию.
+        /// Вычисляет эффективную плотность по текущим долям фаз с учётом их основания.
         /// </summary>
-        protected Material(string name, IMaterialProperty<TState> density, IMaterialProperty<TState> specificHeat)
-            : this(name, density, specificHeat, null)
-        {
-        }
+        public abstract double GetDensity(in TState state);
 
         /// <summary>
-        /// Создаёт материал и сохраняет копию его химического состава.
+        /// Вычисляет удельную массовую теплоёмкость при фиксированном фазовом составе.
         /// </summary>
-        protected Material(string name, IMaterialProperty<TState> density, IMaterialProperty<TState> specificHeat, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition)
+        public abstract double GetSpecificHeat(in TState state);
+
+        /// <summary>
+        /// Создаёт материал, копирует упорядоченный список фаз и химический состав.
+        /// </summary>
+        protected Material(string name, IEnumerable<MaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, FractionBasis fractionBasis = FractionBasis.Volume)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(phases);
+            if (!Enum.IsDefined(fractionBasis))
+                throw new ArgumentOutOfRangeException(nameof(fractionBasis), "The phase fraction basis must be Volume or Mass.");
+
+            var materialPhases = phases.ToArray();
+            if (materialPhases.Length == 0)
+                throw new ArgumentException("The material must contain at least one phase.", nameof(phases));
+
+            var phaseNames = new HashSet<string>(StringComparer.Ordinal);
+            var totalFraction = 0.0;
+            foreach (var phase in materialPhases)
+            {
+                if (phase is null || !phaseNames.Add(phase.Name))
+                    throw new ArgumentException("Material phases must be nonnull and have unique names.", nameof(phases));
+
+                totalFraction += phase.InitialFraction;
+            }
+
+            if (Math.Abs(totalFraction - 1.0) > MaterialPhase.FractionSumTolerance)
+                throw new ArgumentException("Initial fractions must sum to one within 1e-6.", nameof(phases));
+
             Name = name;
-            Density = density;
-            SpecificHeat = specificHeat;
+            Phases = Array.AsReadOnly(materialPhases);
+            FractionBasis = fractionBasis;
 
             var materialComposition = chemicalComposition is null
                 ? Enum.GetValues<ChemElement>().Where(element => element != ChemElement.None).ToDictionary(element => element, _ => 0.0f)
                 : new Dictionary<ChemElement, float>(chemicalComposition);
             _chemicalComposition = new ReadOnlyDictionary<ChemElement, float>(materialComposition);
+        }
+
+        /// <summary>
+        /// Проверяет число, диапазон и сумму текущих долей фаз точки.
+        /// </summary>
+        protected ReadOnlySpan<double> GetValidatedPhaseFractions(PhaseMaterialState state)
+        {
+            ArgumentNullException.ThrowIfNull(state);
+            var fractions = state.PhaseFractions.Span;
+            if (fractions.Length != Phases.Count)
+                throw new ArgumentException("The number of phase fractions must match the number of material phases.", nameof(state));
+
+            var totalFraction = 0.0;
+            foreach (var fraction in fractions)
+            {
+                if (!double.IsFinite(fraction) || fraction < 0.0 || fraction > 1.0)
+                    throw new ArgumentException("Phase fractions must be finite and between zero and one.", nameof(state));
+
+                totalFraction += fraction;
+            }
+
+            if (Math.Abs(totalFraction - 1.0) > MaterialPhase.FractionSumTolerance)
+                throw new ArgumentException("Phase fractions must sum to one within 1e-6.", nameof(state));
+
+            return fractions;
         }
 
         /// <summary>

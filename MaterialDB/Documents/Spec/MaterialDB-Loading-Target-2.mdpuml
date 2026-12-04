@@ -19,7 +19,7 @@ package "MaterialDB.IO" {
 
 package "MaterialDB.Interfaces" {
   interface "ITemperatureTable2DSource<TState>" as TableSource {
-    ~ Table : TemperatureTable2D
+    ~ Table : Table2D
   }
 }
 
@@ -34,7 +34,7 @@ package "MaterialDB.MaterialProperties" {
 }
 
 package "MaterialDB.Core" {
-  class TemperatureTable2D {
+  class Table2D {
     ~ Temperatures : ReadOnlySpan<double>
     ~ SecondAxis : ReadOnlySpan<double>
     ~ this[temperatureIndex : int, secondAxisIndex : int] : double
@@ -45,8 +45,8 @@ package "MaterialDB.Core" {
 TemperatureTable2DAdapter ..> TableSource : получает таблицу
 TableSource <|.. TabledProperty
 Property <|.. TabledProperty
-TableSource ..> TemperatureTable2D : Table
-TabledProperty *-- TemperatureTable2D : таблица
+TableSource ..> Table2D : Table
+TabledProperty *-- Table2D : таблица
 note bottom of TabledProperty
   Температура берётся из состояния.
   Вторая координата задаётся делегатом.
@@ -58,6 +58,6 @@ end note
 legend bottom
   Строки соответствуют температурным узлам.
   Каждый столбец значений хранит числовую координату AxisValue.
-  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]] | [[MaterialDB-Loading-Target-1.mdpuml Одномерная таблица]] | [[MaterialDB-Loading-Target-4.mdpuml Фазовая таблица]]
+  [[MaterialDB-Loading-Target.mdpuml Загрузка базы]] | [[MaterialDB-Loading-Target-1.mdpuml Одномерная таблица]]
 endlegend
 @enduml

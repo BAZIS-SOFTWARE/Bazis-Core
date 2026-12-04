@@ -17,7 +17,7 @@ class "PhaseComposition" as Composition {
 }
 class "PhaseDefinition" as Phase {
   + Name : string
-  + InitialMassFraction : double
+  + InitialFraction : double
 }
 class "CrystallizationData" as Crystallization {
   + SolidusTemperature : double

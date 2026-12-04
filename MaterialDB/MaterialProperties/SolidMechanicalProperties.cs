@@ -1,8 +1,9 @@
+using MaterialDB.Models;
 using MaterialDB.State;
 
 namespace MaterialDB.MaterialProperties
 {
-    internal sealed class SolidMechanicalProperties
+    public sealed class SolidMechanicalProperties
     {
         public OrthotropicProperty<PhaseMaterialState> YoungModulus { get; }
         public IMaterialProperty<PhaseMaterialState> PoissonRatio { get; }
@@ -22,9 +23,9 @@ namespace MaterialDB.MaterialProperties
 
         /// <summary>
         /// Задаёт упругие свойства и создаёт модель идеальной пластичности
-        /// по таблице предела текучести.
+        /// по свойству предела текучести.
         /// </summary>
-        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, TemperaturePhaseTableProperty yieldStrength)
+        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, IMaterialProperty<PhaseMaterialState> yieldStrength)
             : this(youngModulus, poissonRatio, thermalExpansion, new IdealPlasticityModel(yieldStrength))
         {
         }

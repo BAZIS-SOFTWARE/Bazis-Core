@@ -8,7 +8,7 @@ namespace MaterialDB.MaterialData.Settings
     public class SolidMaterialSettings : MaterialSettings
     {
         /// <summary>
-        /// Начальный состав «Структуры». По умолчанию одна фаза «phase» с массовой долей 1.
+        /// Начальный состав «Структуры». По умолчанию одна фаза «phase» с объёмной долей 1.
         /// Таблицы тепловых и механических свойств строятся с колонкой на каждую фазу.
         /// После создания состав меняют SolidMaterialItem.AddPhase и RemovePhase.
         /// </summary>

@@ -1,0 +1,51 @@
+@startuml
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+title MaterialDB — свойства отдельных фаз
+
+package "MaterialDB.Materials" {
+  abstract class MaterialPhase {
+    + Name : string
+    + InitialFraction : double
+  }
+  class SolidMaterialPhase {
+    + Density : IMaterialProperty<PhaseMaterialState>
+    + SpecificHeat : IMaterialProperty<PhaseMaterialState>
+    + ThermalConductivity : OrthotropicProperty<PhaseMaterialState>
+    + MechanicalProperties : SolidMechanicalProperties
+    + SolidMaterialPhase(name, density, specificHeat, thermalConductivity, mechanicalProperties, initialFraction = 1)
+  }
+  class FluidMaterialPhase {
+    + Density : IMaterialProperty<FluidMaterialState>
+    + SpecificHeat : IMaterialProperty<FluidMaterialState>
+    + ThermalConductivity : IMaterialProperty<FluidMaterialState>
+    + DynamicViscosity : IMaterialProperty<FluidMaterialState>
+    + FluidMaterialPhase(name, density, specificHeat, thermalConductivity, dynamicViscosity, initialFraction = 1)
+    + GetKinematicViscosity(in state : FluidMaterialState) : double
+  }
+}
+package "MaterialDB.MaterialProperties" {
+  class SolidMechanicalProperties [[MaterialDB-SolidMaterial.mdpuml]]
+}
+package "MaterialDB.Models" {
+  abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
+}
+
+MaterialPhase <|-- SolidMaterialPhase
+MaterialPhase <|-- FluidMaterialPhase
+SolidMaterialPhase --> SolidMechanicalProperties
+SolidMechanicalProperties --> "0..1" PlasticityModel
+
+note bottom of MaterialPhase
+  Начальные доли задаются в фазах.
+  Текущие доли хранятся в состоянии каждой точки.
+  Основание задаётся Material.FractionBasis.
+  Порядок соответствует Material.Phases.
+end note
+
+legend bottom
+  [[MaterialDB-SolidMaterial.mdpuml Материалы и состояния]] | [[MaterialDB-SolidMaterial-1.mdpuml Пластичность]]
+endlegend
+@enduml

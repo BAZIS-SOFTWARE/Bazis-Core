@@ -4,9 +4,9 @@ skinparam classAttributeIconSize 0
 
 title MaterialDB-SolidMaterial-1 — механическое состояние и модели пластичности
 
-package "MaterialDB.MaterialProperties" {
+package "MaterialDB.Models" {
   abstract class PlasticityModel {
-    + YieldStrength : TemperaturePhaseTableProperty
+    + YieldStrength : IMaterialProperty<PhaseMaterialState>
     + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
   }
   abstract class HardeningModel {
