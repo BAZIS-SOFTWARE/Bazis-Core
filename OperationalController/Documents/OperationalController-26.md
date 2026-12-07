@@ -28,7 +28,7 @@ FunctionsDB : FunctionDBData [get, set]
 HasProject : bool [get]
 IsGeometryInitialized : bool [get]
 IsModified : bool [get]
-MaterialsDB : MaterialDBData [get, set]
+MaterialsDB : MaterialCatalog [get, set]
 Name : string [get]
 TaskKind : TaskKind [get]
 TaskType : TaskType [get]
@@ -40,11 +40,13 @@ ClearAllData() : void
 Close() : void
 Create(string projectFile) : void
 CreateTask() : void
-CreateTask(MaterialDBData materials, FunctionDBData functions) : void
+CreateTask(MaterialCatalog materials, FunctionDBData functions) : void
 ImportGeometry(string path) : void
 Open(string path, IProgress<int> progress= null) : void
 Save(string path) : void
 ```
+
+При замене `MaterialsDB` контроллер сначала сопоставляет назначенные материалы по ключам текущей и новой базы. Если все ключи найдены, он обновляет ссылки в материальных условиях, сохраняя условия и их индексы, и публикует единый пакет изменений. При отсутствии замены база и назначения сохраняются.
 
 ## `IProjectStorage`
 

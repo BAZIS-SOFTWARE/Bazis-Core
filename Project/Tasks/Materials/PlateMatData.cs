@@ -1,5 +1,5 @@
 ﻿using Model.Interfaces;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -12,15 +12,15 @@ namespace Project.Tasks.Materials
         /// Thickness
         /// </summary>
         public double Thickness { get; set; } = 1;
-        public PlateMatData(MaterialDBItem material, IGroup group, float start, float stop) : 
+        public PlateMatData(Material material, IGroup group, float start, float stop) :
             base(material, group, start, stop)
         {
         }
 /// <inheritdoc/>
 
-        public override string ToString()
+        internal override string FormatAssignment(string materialKey)
         {
-            return base.ToString() + $" пластины {Thickness}";
+            return base.FormatAssignment(materialKey) + $" пластины {Thickness}";
         }
     }
 }

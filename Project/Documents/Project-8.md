@@ -26,8 +26,8 @@
 Базовые типы: `CondData`.
 
 ```text
-Material : MaterialDBItem [get, set]
-MatData(MaterialDBItem material, IGroup group, float start, float stop)
+Material : Material [get, set]
+MatData(Material material, IGroup group, float start, float stop)
 ToString() : string
 ```
 

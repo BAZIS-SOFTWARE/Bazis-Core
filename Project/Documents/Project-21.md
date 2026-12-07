@@ -55,7 +55,7 @@ ToString() : string
 
 ```text
 Diameter : double [get, set]
-BeamMatData(float diam, MaterialDBItem material, IGroup group, float start, float stop)
+BeamMatData(float diam, Material material, IGroup group, float start, float stop)
 ToString() : string
 ```
 
@@ -65,7 +65,7 @@ ToString() : string
 
 ```text
 Thickness : double [get, set]
-PlateMatData(MaterialDBItem material, IGroup group, float start, float stop)
+PlateMatData(Material material, IGroup group, float start, float stop)
 ToString() : string
 ```
 

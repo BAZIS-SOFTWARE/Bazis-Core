@@ -1,10 +1,12 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using Model.Interfaces;
 using Model.IO.STL;
 using Model.IO;
 using Project.Interfaces;
 using Project.Interfaces.IO;
+using Project.Tasks;
 
 namespace Project.IO
 {
@@ -38,6 +40,14 @@ namespace Project.IO
                 throw new System.Exception("Неизвестный формат сохранения проекта");
 
 
+            var task = project.TaskData;
+            var hasDatabases = task.Materials != null && task.Functions != null;
+            var conditions = hasDatabases
+                ? task.Select(item => item is MatData assignment
+                    ? assignment.FormatAssignment(task.Materials.GetKey(assignment.Material))
+                    : item.ToString()).ToArray()
+                : Array.Empty<string>();
+
             //сохранение сетки
             saver.Save(project.ModelData,fullPath);
 
@@ -53,14 +63,13 @@ namespace Project.IO
                 sw.WriteLine("Тип : {0}", project.TaskData.TaskKind);
 
                 //при создании задачи материалы и функции обязаны быть загружены!!!
-                if (project.TaskData.Materials != null & project.TaskData.Functions != null)
+                if (hasDatabases)
                 {
-                    sw.WriteLine("БазаМатериалов : {0}", project.TaskData.Materials.Name);
-                    sw.WriteLine("БазаФункций : {0}", project.TaskData.Functions.Name);
+                    sw.WriteLine("БазаМатериалов : {0}", task.Materials.Name);
+                    sw.WriteLine("БазаФункций : {0}", task.Functions.Name);
 
-                    //сохранение данных задачи
-                    foreach (var item in project.TaskData)
-                        sw.WriteLine(item.ToString());
+                    foreach (var condition in conditions)
+                        sw.WriteLine(condition);
                 }
 
                 sw.WriteLine("#Проект");

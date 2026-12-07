@@ -30,5 +30,5 @@ Remove(ICondData item) : bool
 RemoveAll(DataKind kind) : int
 RemoveAt(int index) : void
 TaskData()
-TaskData(MaterialDBData materials, FunctionDBData functions)
+TaskData(MaterialCatalog materials, FunctionDBData functions)
 ```

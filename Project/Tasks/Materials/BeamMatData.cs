@@ -1,5 +1,5 @@
 ﻿using Model.Interfaces;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -12,16 +12,16 @@ namespace Project.Tasks.Materials
         /// Diameter
         /// </summary>
         public double Diameter { get; set; } = 1;
-        public BeamMatData(float diam,MaterialDBItem material, IGroup group, float start, float stop) : 
+        public BeamMatData(float diam, Material material, IGroup group, float start, float stop) :
             base(material, group, start, stop)
         {
             Diameter = diam;
         }
 /// <inheritdoc/>
 
-        public override string ToString()
+        internal override string FormatAssignment(string materialKey)
         {
-            return base.ToString() + $" стержни {Diameter}";
+            return base.FormatAssignment(materialKey) + $" стержни {Diameter}";
         }
     }
 }

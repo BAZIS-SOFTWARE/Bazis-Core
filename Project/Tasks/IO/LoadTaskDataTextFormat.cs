@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using MaterialDB.FunctionData;
 using MaterialDB.MaterialData;
+using MaterialDB.IO;
 using Newtonsoft.Json;
 using Project.Tasks.Functions;
 
@@ -42,10 +43,9 @@ namespace Project.Tasks.IO
                     if (dataName == "БазаМатериалов")
                     {
                         var matDBName = dataAr.Trim();
-        //                taskData.Materials =
-        //GetDataBase<MaterialDBData>(matDBName, path);
-        //                taskData.Materials.Name = matDBName;
-                        taskData.Materials = new MaterialDBData(matDBName, path);
+                        var legacyDatabase = new MaterialDBData(matDBName, path);
+                        var importer = new LegacyMaterialImporter();
+                        taskData.Materials = importer.Import(legacyDatabase);
                     }
 
                     if (dataName == "БазаФункций")

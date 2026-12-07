@@ -7,6 +7,9 @@ namespace MaterialDB.Materials
     public class SolidMaterial : Material<PhaseMaterialState>
     {
         public IReadOnlyList<MetallurgyReaction> Reactions { get; }
+        public IReadOnlyList<string> MetallurgicalProcessNames { get; internal init; }
+        public double? SolidusTemperature { get; init; }
+        public double? LiquidusTemperature { get; init; }
         public HardnessModel? HardnessModel { get; private set; }
 
         /// <summary>
@@ -136,6 +139,7 @@ namespace MaterialDB.Materials
                 throw new ArgumentException("The reaction collection must not contain null entries.", nameof(reactions));
 
             Reactions = Array.AsReadOnly(reactionArray);
+            MetallurgicalProcessNames = Array.AsReadOnly(reactionArray.Select(reaction => reaction.Name).ToArray());
 
             UseHardnessModel = useHardnessModel;
         }

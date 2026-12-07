@@ -10,6 +10,7 @@ using Project.Tasks;
 using Project.TaskParameters;
 using Project.Tasks.LocalFrames;
 using MaterialDB.MaterialData;
+using MaterialDB.IO;
 using MaterialDB.FunctionData;
 using Project.IO;
 using Project.Tasks.Functions;
@@ -255,7 +256,8 @@ namespace TestProject_test.Project
         {
             //assign
             var taskData = new TaskData();
-            taskData.Materials = materials;
+            var importer = new LegacyMaterialImporter();
+            taskData.Materials = importer.Import(materials);
             taskData.Functions = functions;
 
             var grData = new GroupData();

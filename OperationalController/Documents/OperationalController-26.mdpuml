@@ -21,7 +21,7 @@ interface "IProjectSession" as T_OperationalController_OperationalController_IPr
   + HasProject : bool [get]
   + IsGeometryInitialized : bool [get]
   + IsModified : bool [get]
-  + MaterialsDB : MaterialDBData [get, set]
+  + MaterialsDB : MaterialCatalog [get, set]
   + Name : string [get]
   + TaskKind : TaskKind [get]
   + TaskType : TaskType [get]
@@ -47,6 +47,10 @@ interface "IProjectStorage" as T_OperationalController_OperationalController_IPr
 }
 T_OperationalController_OperationalController_IProjectEvents -[hidden]down-> T_OperationalController_OperationalController_IProjectSession
 T_OperationalController_OperationalController_IProjectSession -[hidden]down-> T_OperationalController_OperationalController_IProjectStorage
+note right of T_OperationalController_OperationalController_IProjectSession
+  Замена MaterialsDB проверяет ключи назначенных материалов.
+  База и ссылки в условиях обновляются в одной операции.
+end note
 legend bottom
   CopyFile объединяет папку и имя файла через Path.Combine для Windows и Linux.
   reference — тип раскрыт на другой диаграмме.

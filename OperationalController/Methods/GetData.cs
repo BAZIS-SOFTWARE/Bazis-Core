@@ -1,11 +1,12 @@
 ﻿using MaterialDB.FunctionData;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using Model.GeometryObjects;
 using Model.Interfaces;
 using Model.Interfaces.MeshObjects;
 using Model.Interfaces.ObjectsCollections;
 using Model.MeshObjects;
 using Project.Interfaces.Tasks;
+using Project.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,18 +16,70 @@ namespace OperationalController
     public partial class ProjectController
     {
         /// <inheritdoc/>
-        public MaterialDBData MaterialsDB
+        public MaterialCatalog MaterialsDB
         {
             get { return TaskData.Materials; }
             set
             {
                 using (BeginChanges())
                 {
-                    if (ReferenceEquals(TaskData.Materials, value))
+                    var oldMaterials = TaskData.Materials;
+                    if (ReferenceEquals(oldMaterials, value))
                         return;
+
+                    var replacements = new List<(int Index, MatData Assignment, Material Material)>();
+
+                    if (oldMaterials is null || value is null)
+                    {
+                        if (TaskData.Find<MatData>().Any())
+                        {
+                            var message = oldMaterials is null
+                                ? "The current material catalog is missing while material assignments exist."
+                                : "The material catalog cannot be cleared while material assignments exist.";
+                            throw new InvalidOperationException(message);
+                        }
+                    }
+                    else
+                    {
+                        var oldKeys = oldMaterials.ToDictionary(entry => entry.Value, entry => entry.Key, ReferenceEqualityComparer.Instance);
+                        var errors = new List<string>();
+
+                        for (var index = 0; index < TaskData.Count; index++)
+                        {
+                            if (TaskData[index] is not MatData matData)
+                                continue;
+
+                            if (!oldKeys.TryGetValue(matData.Material, out var key))
+                            {
+                                errors.Add($"The current catalog has no key for material '{matData.Material.Name}' assigned to group '{matData.Group.Name}'.");
+                                continue;
+                            }
+
+                            if (!value.TryGetValue(key, out var material))
+                            {
+                                errors.Add($"Material key '{key}' is missing from the new catalog for group '{matData.Group.Name}'.");
+                                continue;
+                            }
+
+                            if (!ReferenceEquals(matData.Material, material))
+                                replacements.Add((index, matData, material));
+                        }
+
+                        if (errors.Count > 0)
+                        {
+                            var details = string.Join(" ", errors);
+                            throw new InvalidOperationException(details);
+                        }
+                    }
+
                     TaskData.Materials = value;
-                    isModified = true;
                     RegisterChange(new ProjectChange(ProjectChange.ProjectChangeKind.PropertyChanged, ProjectChange.ProjectProperty.MaterialsDB));
+
+                    foreach (var replacement in replacements)
+                    {
+                        replacement.Assignment.Material = replacement.Material;
+                        RegisterConditionChange(replacement.Assignment.Kind, ChangeAction.Updated, replacement.Index);
+                    }
                 }
             }
         }

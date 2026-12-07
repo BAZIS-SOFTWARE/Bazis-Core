@@ -1,5 +1,5 @@
 ﻿using MaterialDB.FunctionData;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using Microsoft.Scripting.Utils;
 using Model.GroupsData;
 using Model.Interfaces;
@@ -28,7 +28,7 @@ namespace Project.Tasks
     public class TaskData : ITaskData
     {
         /// <inheritdoc/>
-        public MaterialDBData Materials { get; set; }
+        public MaterialCatalog Materials { get; set; }
         /// <inheritdoc/>
         public FunctionDBData Functions { get; set; }
 
@@ -37,7 +37,7 @@ namespace Project.Tasks
         /// </summary>
         /// <param name="materials"></param>
         /// <param name="functions"></param>
-        public TaskData(MaterialDBData materials, FunctionDBData functions) : this()
+        public TaskData(MaterialCatalog materials, FunctionDBData functions) : this()
         {
             Materials = materials;
             Functions = functions;
@@ -261,12 +261,12 @@ namespace Project.Tasks
 
             if (kind == DataKind.Материал)
             {
-                if (infoAr.Length < 4)
-                    throw new Exception($"{info} - Строка данных имеет неверный формат!");
+                if (infoAr.Length < 8)
+                    throw new FormatException($"Invalid material assignment: {info}");
 
-                if (!Materials.ContainsKey(infoAr[7]))
-                    throw new Exception($"Материал {info} не содержится в базе данных!");
-                var mat = Materials[infoAr[7]];
+                var materialKey = infoAr[7];
+                if (Materials == null || !Materials.TryGetValue(materialKey, out var mat))
+                    throw new InvalidOperationException($"Material key '{materialKey}' was not found for group '{group.Name}'.");
                 if (info.Contains("стержни"))
                 {
                     if (!float.TryParse(infoAr[9], out float diameter))

@@ -1,4 +1,8 @@
+using MaterialDB.MaterialData;
+using MaterialDB.Materials;
+using MaterialDB.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Model.GroupsData;
 using Model.Interfaces;
 using Model.IO;
 using OperationalController;
@@ -90,5 +94,136 @@ namespace TestProject_test.Project
             Assert.IsTrue(changes.All(change => change.Id == 0));
         }
 
+        /// <summary>
+        /// Проверяет согласованную замену базы и назначений либо полный отказ при отсутствии материала.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ReplaceMaterialsDB_UpdatesAssignmentsOnlyWhenAllKeysExist(bool includeCopper)
+        {
+            var controller = new ProjectController();
+            controller.Create("materials.bpf2");
+
+            var importer = new LegacyMaterialImporter();
+            var steel = importer.Import(new SolidMaterialItem("Old steel"));
+            var copper = importer.Import(new SolidMaterialItem("Old copper"));
+            var oldMaterials = new Dictionary<string, Material>
+            {
+                ["steel"] = steel,
+                ["copper"] = copper
+            };
+            var oldDatabase = new MaterialCatalog("old.jsf", oldMaterials);
+            controller.MaterialsDB = oldDatabase;
+
+            var casing = new Group("Casing", ObjType.Элемент3D);
+            var cover = new Group("Cover", ObjType.Элемент3D);
+            var leftInsert = new Group("Left insert", ObjType.Элемент3D);
+            var rightInsert = new Group("Right insert", ObjType.Элемент3D);
+            var first = new MatData(steel, casing, 0, 1);
+            var load = new LoadData(casing, 0, 1);
+            var second = new MatData(steel, cover, 0, 1);
+            var third = new MatData(copper, leftInsert, 0, 1);
+            var fourth = new MatData(copper, rightInsert, 0, 1);
+            var conditions = new ICondData[] { first, load, second, third, fourth };
+            foreach (var condition in conditions)
+                controller.AddTaskData(condition);
+
+            var newSteel = importer.Import(new SolidMaterialItem("New steel"));
+            var newCopper = importer.Import(new SolidMaterialItem("New copper"));
+            var newMaterials = new Dictionary<string, Material> { ["steel"] = newSteel };
+            if (includeCopper)
+                newMaterials.Add("copper", newCopper);
+            var newDatabase = new MaterialCatalog("new.jsf", newMaterials);
+
+            var batches = new List<ProjectMessageEventArgs>();
+            controller.Message += (_, args) => batches.Add(args);
+
+            if (includeCopper)
+            {
+                controller.MaterialsDB = newDatabase;
+
+                Assert.AreSame(newDatabase, controller.MaterialsDB);
+                Assert.AreSame(newSteel, first.Material);
+                Assert.AreSame(newSteel, second.Material);
+                Assert.AreSame(newCopper, third.Material);
+                Assert.AreSame(newCopper, fourth.Material);
+                Assert.AreEqual(1, batches.Count);
+                var changes = batches[0].Changes;
+                Assert.AreEqual(5, changes.Count);
+                var databaseChange = changes.OfType<ProjectChange>().Single();
+                Assert.AreEqual(ProjectChange.ProjectProperty.MaterialsDB, databaseChange.Property);
+                var conditionChanges = changes.OfType<CondChange>().ToArray();
+                CollectionAssert.AreEqual(new[] { 0, 2, 3, 4 }, conditionChanges.Select(change => change.Id).ToArray());
+                Assert.IsTrue(conditionChanges.All(change => change.DataKind == DataKind.Материал && change.Action == ChangeAction.Updated));
+            }
+            else
+            {
+                var error = Assert.ThrowsException<InvalidOperationException>(() => controller.MaterialsDB = newDatabase);
+
+                StringAssert.Contains(error.Message, "'copper'");
+                StringAssert.Contains(error.Message, "'Left insert'");
+                StringAssert.Contains(error.Message, "'Right insert'");
+                Assert.AreSame(oldDatabase, controller.MaterialsDB);
+                Assert.AreSame(steel, first.Material);
+                Assert.AreSame(steel, second.Material);
+                Assert.AreSame(copper, third.Material);
+                Assert.AreSame(copper, fourth.Material);
+                Assert.AreEqual(0, batches.Count);
+            }
+
+            CollectionAssert.AreEqual(conditions, controller.GetAllCondData().ToArray());
+        }
+
+        /// <summary>
+        /// Проверяет установку и очистку каталога в зависимости от наличия материальных условий.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void SetMaterialsDB_AllowsMissingCatalogOnlyWithoutMaterialAssignments(bool hasCatalog, bool hasMaterialAssignment)
+        {
+            var controller = new ProjectController();
+            controller.Create("materials.bpf2");
+
+            var group = new Group("Body", ObjType.Элемент3D);
+            controller.AddTaskData(new LoadData(group, 0, 1));
+
+            var importer = new LegacyMaterialImporter();
+            var material = importer.Import(new SolidMaterialItem("Steel"));
+            var materials = new Dictionary<string, Material> { ["steel"] = material };
+            var catalog = new MaterialCatalog("materials.jsf", materials);
+
+            var currentCatalog = hasCatalog ? catalog : null;
+            var proposedCatalog = hasCatalog ? null : catalog;
+            controller.MaterialsDB = currentCatalog;
+
+            if (hasMaterialAssignment)
+                controller.AddTaskData(new MatData(material, group, 0, 1));
+
+            var batches = new List<ProjectMessageEventArgs>();
+            controller.Message += (_, args) => batches.Add(args);
+
+            if (hasMaterialAssignment)
+            {
+                Assert.ThrowsException<InvalidOperationException>(() => controller.MaterialsDB = proposedCatalog);
+                Assert.AreSame(currentCatalog, controller.MaterialsDB);
+                Assert.AreEqual(0, batches.Count);
+
+                var matData = controller.GetAllCondData().OfType<MatData>().Single();
+                Assert.AreSame(material, matData.Material);
+            }
+            else
+            {
+                controller.MaterialsDB = proposedCatalog;
+                Assert.AreSame(proposedCatalog, controller.MaterialsDB);
+
+                var batch = batches.Single();
+                var change = batch.Changes.OfType<ProjectChange>().Single();
+                Assert.AreEqual(ProjectChange.ProjectProperty.MaterialsDB, change.Property);
+            }
+        }
     }
 }

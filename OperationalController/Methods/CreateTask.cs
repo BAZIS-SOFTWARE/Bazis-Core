@@ -1,5 +1,5 @@
 using MaterialDB.FunctionData;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using Project.Interfaces.Tasks;
 using Project.Tasks;
 using System;
@@ -22,7 +22,7 @@ namespace OperationalController
         /// <summary>
         /// Создаёт данные задачи с заданными базами материалов и функций.
         /// </summary>
-        public void CreateTask(MaterialDBData materials, FunctionDBData functions)
+        public void CreateTask(MaterialCatalog materials, FunctionDBData functions)
         {
             using (BeginChanges())
             {

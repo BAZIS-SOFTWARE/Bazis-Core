@@ -7,17 +7,17 @@ title MaterialDB-SolidMaterial-1 — механическое состояние
 package "MaterialDB.Models" {
   abstract class PlasticityModel {
     + YieldStrength : IMaterialProperty<PhaseMaterialState>
-    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
+    + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
   }
   abstract class HardeningModel {
     + HardeningCoefficient : IMaterialProperty<PhaseMaterialState>
     + TensileStrength : IMaterialProperty<PhaseMaterialState>
-    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
+    + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
     # CalculateHardening(yield, slope, tensile, eqEp) : double
   }
   class IdealPlasticityModel {
     + IdealPlasticityModel(yieldStrength)
-    + EvaluateHardening(in state : ElastoplasticSolidMaterialState) : double
+    + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
   }
   class LinearHardeningModel {
     + LinearHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
@@ -31,12 +31,10 @@ package "MaterialDB.Models" {
 
 package "MaterialDB.State" {
   abstract class PhaseMaterialState [[MaterialDB-SolidMaterial.mdpuml]]
-  class ElasticSolidMaterialState {
+  class MechanicalSolidMaterialState {
     + Strain : StrainTensor
     + Stress : StressTensor
     + ThermalStrain : StrainTensor
-  }
-  class ElastoplasticSolidMaterialState {
     + ElasticStrain : StrainTensor
     + PlasticCorrection : StrainTensor
     + CumulativePlasticStrain : double
@@ -63,14 +61,12 @@ PlasticityModel <|-- IdealPlasticityModel
 PlasticityModel <|-- HardeningModel
 HardeningModel <|-- LinearHardeningModel
 HardeningModel <|-- ExponentialHardeningModel
-PhaseMaterialState <|-- ElasticSolidMaterialState
-ElasticSolidMaterialState <|-- ElastoplasticSolidMaterialState
+PhaseMaterialState <|-- MechanicalSolidMaterialState
 Tensor <|-- StressTensor
 Tensor <|-- StrainTensor
-ElasticSolidMaterialState --> StressTensor
-ElasticSolidMaterialState --> StrainTensor
-ElastoplasticSolidMaterialState --> StrainTensor
-PlasticityModel ..> ElastoplasticSolidMaterialState : EvaluateHardening
+MechanicalSolidMaterialState --> StressTensor
+MechanicalSolidMaterialState --> StrainTensor
+PlasticityModel ..> MechanicalSolidMaterialState : EvaluateHardening
 
 legend bottom
   [[MaterialDB-SolidMaterial.mdpuml Твёрдый материал и его свойства]]

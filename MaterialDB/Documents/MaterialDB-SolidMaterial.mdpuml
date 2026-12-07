@@ -5,14 +5,23 @@ skinparam classAttributeIconSize 0
 title MaterialDB — материалы и свойства твёрдого тела
 
 package "MaterialDB.Materials" {
-  abstract class "Material<TState>" as Material {
+  abstract class Material {
+    + Name : string
     + Phases : IReadOnlyList<MaterialPhase>
     + FractionBasis : FractionBasis
+    + InitialFractionBasis : FractionBasis
     + ChemicalComposition : IReadOnlyDictionary<ChemElement, float>
-    + {abstract} GetDensity(in state : TState) : double
-    + {abstract} GetSpecificHeat(in state : TState) : double
     # GetValidatedPhaseFractions(state : PhaseMaterialState) : ReadOnlySpan<double>
     + UpdateChemicalComposition(chemicalComposition)
+  }
+  abstract class "Material<TState>" as TypedMaterial {
+    + {abstract} GetDensity(in state : TState) : double
+    + {abstract} GetSpecificHeat(in state : TState) : double
+  }
+  class MaterialCatalog {
+    + Name : string
+    + this[key] : Material
+    + GetKey(material) : string
   }
   enum FractionBasis {
     Volume
@@ -99,8 +108,10 @@ package "MaterialDB.MaterialData.MetallurgicalData" {
   }
 }
 
-Material <|-- SolidMaterial : PhaseMaterialState
-Material <|-- FluidMaterial : FluidMaterialState
+Material <|-- TypedMaterial
+MaterialCatalog --> Material
+TypedMaterial <|-- SolidMaterial : PhaseMaterialState
+TypedMaterial <|-- FluidMaterial : FluidMaterialState
 Material --> "1..*" MaterialPhase : Phases
 Material --> FractionBasis
 MaterialPhase <|-- SolidMaterialPhase

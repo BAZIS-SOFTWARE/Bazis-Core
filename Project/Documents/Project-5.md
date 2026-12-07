@@ -44,7 +44,7 @@ CalcProp(float param) : float
 ```text
 Functions : FunctionDBData [get, set]
 Loader : ITaskDataLoader [get, set]
-Materials : MaterialDBData [get, set]
+Materials : MaterialCatalog [get, set]
 Saver : ITaskDataSaver [get, set]
 TaskKind : TaskKind [get, set]
 TaskType : TaskType [get, set]

@@ -8,7 +8,7 @@ using PreProc.Interfaces;
 using Project.TaskParameters;
 using Project.Tasks.Functions;
 using Project.Tasks.LocalFrames;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 
 namespace PreProc
 {
@@ -263,13 +263,8 @@ namespace PreProc
                 if (material == null)
                     throw new InvalidOperationException("An active material condition has no material.");
 
-                var categoryName = material.CategoryDic[CategoryEnum.Metallurgical];
-                if (!material.CategoryData.ContainsKey(categoryName))
-                    continue;
-
-                var category = material[CategoryEnum.Metallurgical];
-                foreach (var reaction in category.PropertyData.Values)
-                    reactions.Add(reaction.Name);
+                if (material is SolidMaterial solid)
+                    reactions.UnionWith(solid.MetallurgicalProcessNames);
             }
 
             thermal.MetallurgicalProcesses = reactions.ToList();

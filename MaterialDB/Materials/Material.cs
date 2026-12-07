@@ -4,24 +4,15 @@ using MaterialDB.State;
 
 namespace MaterialDB.Materials
 {
-    public abstract class Material<TState> where TState : IMaterialState
+    public abstract class Material
     {
         private volatile IReadOnlyDictionary<ChemElement, float> _chemicalComposition;
 
         public string Name { get; }
         public IReadOnlyList<MaterialPhase> Phases { get; }
         public FractionBasis FractionBasis { get; }
+        public FractionBasis InitialFractionBasis { get; internal init; }
         public IReadOnlyDictionary<ChemElement, float> ChemicalComposition => _chemicalComposition;
-
-        /// <summary>
-        /// Вычисляет эффективную плотность по текущим долям фаз с учётом их основания.
-        /// </summary>
-        public abstract double GetDensity(in TState state);
-
-        /// <summary>
-        /// Вычисляет удельную массовую теплоёмкость при фиксированном фазовом составе.
-        /// </summary>
-        public abstract double GetSpecificHeat(in TState state);
 
         /// <summary>
         /// Создаёт материал, копирует упорядоченный список фаз и химический состав.
@@ -53,6 +44,7 @@ namespace MaterialDB.Materials
             Name = name;
             Phases = Array.AsReadOnly(materialPhases);
             FractionBasis = fractionBasis;
+            InitialFractionBasis = fractionBasis;
 
             var materialComposition = chemicalComposition is null
                 ? Enum.GetValues<ChemElement>().Where(element => element != ChemElement.None).ToDictionary(element => element, _ => 0.0f)
@@ -110,5 +102,26 @@ namespace MaterialDB.Materials
         private protected virtual void RebuildChemicalModels(IReadOnlyDictionary<ChemElement, float> chemicalComposition)
         {
         }
+    }
+
+    public abstract class Material<TState> : Material where TState : IMaterialState
+    {
+        /// <summary>
+        /// Создаёт материал со свойствами, вычисляемыми по состоянию заданного типа.
+        /// </summary>
+        protected Material(string name, IEnumerable<MaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, FractionBasis fractionBasis = FractionBasis.Volume)
+            : base(name, phases, chemicalComposition, fractionBasis)
+        {
+        }
+
+        /// <summary>
+        /// Вычисляет эффективную плотность по текущим долям фаз с учётом их основания.
+        /// </summary>
+        public abstract double GetDensity(in TState state);
+
+        /// <summary>
+        /// Вычисляет удельную массовую теплоёмкость при фиксированном фазовом составе.
+        /// </summary>
+        public abstract double GetSpecificHeat(in TState state);
     }
 }

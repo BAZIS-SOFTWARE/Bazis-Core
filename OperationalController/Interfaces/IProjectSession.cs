@@ -1,5 +1,5 @@
 using MaterialDB.FunctionData;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using Project.Interfaces.Tasks;
 using System;
 
@@ -15,7 +15,7 @@ namespace OperationalController
         bool IsModified { get; }
         bool IsGeometryInitialized { get; }
         FunctionDBData FunctionsDB { get; set; }
-        MaterialDBData MaterialsDB { get; set; }
+        MaterialCatalog MaterialsDB { get; set; }
         TaskKind TaskKind { get; }
         TaskType TaskType { get; }
         string Name { get; }
@@ -32,7 +32,7 @@ namespace OperationalController
         /// <summary>Сохраняет текущий проект.</summary>
         void Save(string path);
         void CreateTask();
-        void CreateTask(MaterialDBData materials, FunctionDBData functions);
+        void CreateTask(MaterialCatalog materials, FunctionDBData functions);
         void ChangeTaskType(TaskType taskType);
         void ChangeTaskKind(TaskKind taskKind);
         void ClearAllData();

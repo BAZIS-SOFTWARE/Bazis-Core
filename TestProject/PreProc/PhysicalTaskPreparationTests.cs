@@ -1,4 +1,5 @@
 using MaterialDB.MaterialData;
+using MaterialDB.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Model.GroupsData;
 using Model.Interfaces;
@@ -59,10 +60,13 @@ namespace TestProject_test.PreProc
                 Function = new SPH { Width = 12 },
                 LocalFrame = moving ? new MovedFrame { Velocity = 2f } : new StaticFrame()
             };
+            var importer = new LegacyMaterialImporter();
+            var firstSolid = importer.Import(firstMaterial);
+            var secondSolid = importer.Import(secondMaterial);
             var conditions = new ICondData[]
             {
-                new MatData(firstMaterial, group, 0f, 4f),
-                new MatData(secondMaterial, group, 2f, 4f),
+                new MatData(firstSolid, group, 0f, 4f),
+                new MatData(secondSolid, group, 2f, 4f),
                 new MediaData(group, 0f, 4f),
                 heat
             };
@@ -90,7 +94,8 @@ namespace TestProject_test.PreProc
         public void CalcCompDataV2_SynchronizesLinkedTaskStepsWhenRequested(bool synchronize, double mechanicalWidth, float expectedThermal, float expectedMechanical)
         {
             var group = new Group("material-group", ObjType.Узел);
-            var material = new SolidMaterialItem("material");
+            var importer = new LegacyMaterialImporter();
+            var material = importer.Import(new SolidMaterialItem("material"));
             var heat = new HeatData(group, 0f, 4f)
             {
                 Function = new SPH { Width = 12 },
@@ -130,7 +135,8 @@ namespace TestProject_test.PreProc
         public void CalcCompDataV2_SynchronizesEachLinkedIntervalSeparately()
         {
             var group = new Group("material-group", ObjType.Узел);
-            var material = new SolidMaterialItem("material");
+            var importer = new LegacyMaterialImporter();
+            var material = importer.Import(new SolidMaterialItem("material"));
             var movingHeat = new HeatData(group, 0f, 2f)
             {
                 Function = new SPH { Width = 12 },

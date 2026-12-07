@@ -16,7 +16,7 @@ namespace MaterialDB.Models
         /// <summary>
         /// Возвращает добавку к начальному пределу текучести.
         /// </summary>
-        public abstract double EvaluateHardening(in ElastoplasticSolidMaterialState state);
+        public abstract double EvaluateHardening(in MechanicalSolidMaterialState state);
     }
 
     internal sealed class IdealPlasticityModel : PlasticityModel
@@ -26,7 +26,7 @@ namespace MaterialDB.Models
         {
         }
 
-        public override double EvaluateHardening(in ElastoplasticSolidMaterialState state) => 0.0;
+        public override double EvaluateHardening(in MechanicalSolidMaterialState state) => 0.0;
     }
 
     internal abstract class HardeningModel : PlasticityModel
@@ -41,7 +41,7 @@ namespace MaterialDB.Models
             TensileStrength = tensileStrength ?? throw new ArgumentNullException(nameof(tensileStrength));
         }
 
-        public sealed override double EvaluateHardening(in ElastoplasticSolidMaterialState state)
+        public sealed override double EvaluateHardening(in MechanicalSolidMaterialState state)
         {
             ArgumentNullException.ThrowIfNull(state);
 

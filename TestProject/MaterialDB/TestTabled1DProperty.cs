@@ -26,7 +26,7 @@ namespace TestProject_test.MaterialDB
             var mechanics = new SolidMechanicalProperties(isotropic, constant, isotropic, yieldStrength);
             var phase = new SolidMaterialPhase("austenite", constant, constant, isotropic, mechanics);
             var phases = new[] { phase };
-            var state = new ElastoplasticSolidMaterialState(temperature, phases);
+            var state = new MechanicalSolidMaterialState(temperature, phases);
 
             Assert.AreEqual(expected, yieldStrength.Evaluate(state), 1e-12);
             var plasticity = phase.MechanicalProperties.Plasticity;

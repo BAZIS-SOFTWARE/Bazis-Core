@@ -8,14 +8,10 @@ namespace TestProject_test.MaterialDB
     public class TestMechanicalMaterialState
     {
         [TestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void MechanicalStateStoresStrainAndStressTensors(bool elastoplastic)
+        public void MechanicalStateStoresStrainAndStressTensors()
         {
             var phases = new[] { new PhaseDefinition("Ferrite", 1.0) };
-            var state = elastoplastic
-                ? new ElastoplasticSolidMaterialState(300.0, phases)
-                : new ElasticSolidMaterialState(300.0, phases);
+            var state = new MechanicalSolidMaterialState(300.0, phases);
 
             var zeroStrain = new StrainTensor(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
             var zeroStress = new StressTensor(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
@@ -45,10 +41,10 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        public void ElastoplasticStateStoresElasticStrainAndPlasticState()
+        public void MechanicalStateStoresElasticStrainAndPlasticState()
         {
             var phases = new[] { new PhaseDefinition("Ferrite", 1.0) };
-            var state = new ElastoplasticSolidMaterialState(300.0, phases);
+            var state = new MechanicalSolidMaterialState(300.0, phases);
             var zeroStrain = new StrainTensor(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
             Assert.AreEqual(zeroStrain, state.ElasticStrain);
             Assert.AreEqual(zeroStrain, state.PlasticCorrection);

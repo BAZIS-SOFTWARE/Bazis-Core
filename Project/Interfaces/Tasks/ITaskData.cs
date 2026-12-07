@@ -1,7 +1,7 @@
 ﻿using Model.Interfaces;
 using Project.Interfaces.IO;
 using MaterialDB.FunctionData;
-using MaterialDB.MaterialData;
+using MaterialDB.Materials;
 using System;
 using System.Collections.Generic;
 
@@ -67,7 +67,7 @@ namespace Project.Interfaces.Tasks
         /// <summary>
         /// Materials
         /// </summary>
-        MaterialDBData Materials { get; set; }
+        MaterialCatalog Materials { get; set; }
         /// <summary>
         /// Functions
         /// </summary>

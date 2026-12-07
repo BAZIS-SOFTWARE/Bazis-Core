@@ -17,7 +17,7 @@ enum "LoadKind" as T_Project_Project_Tasks_LoadKind {
     Сила
 }
 class "MatData" as T_Project_Project_Tasks_MatData {
-  + Material : MaterialDBItem [get, set]
+  + Material : Material [get, set]
   + MatData(material, group, start, stop)
   + ToString() : string
 }

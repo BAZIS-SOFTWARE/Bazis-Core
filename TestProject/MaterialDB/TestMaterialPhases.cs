@@ -56,7 +56,7 @@ namespace TestProject_test.MaterialDB
             var mechanical = new SolidMechanicalProperties(orthotropic, property, orthotropic, property);
             var phase = new SolidMaterialPhase("austenite", property, property, orthotropic, mechanical);
             var phases = new[] { phase };
-            var state = new ElastoplasticSolidMaterialState(20.0, phases);
+            var state = new MechanicalSolidMaterialState(20.0, phases);
 
             Assert.AreSame(property, phase.Density);
             Assert.AreSame(orthotropic, phase.ThermalConductivity);

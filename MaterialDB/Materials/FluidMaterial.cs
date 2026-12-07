@@ -5,6 +5,8 @@ namespace MaterialDB.Materials
 {
     public class FluidMaterial : Material<FluidMaterialState>
     {
+        public double ReferencePressure { get; init; } = 1.0;
+
         /// <summary>
         /// Вычисляет плотность смеси с учётом основания долей фаз.
         /// </summary>
