@@ -11,6 +11,35 @@ namespace TestProject_test.MaterialDB
         private readonly ConstantPropertyAdapter<FluidMaterialState> adapter = new();
 
         [TestMethod]
+        [DataRow(12.0)]
+        [DataRow(0.0)]
+        public void SetConstantPropertyValueUpdatesExistingProperty(double value)
+        {
+            var property = new ConstantProperty<FluidMaterialState>(5.0);
+            var state = new FluidMaterialState { Temperature = 300.0 };
+
+            property.SetConstantPropertyValue(value);
+
+            Assert.AreEqual(value, property.Value);
+            Assert.AreEqual(value, property.Evaluate(state));
+        }
+
+        [TestMethod]
+        [DataRow(double.NaN)]
+        [DataRow(double.PositiveInfinity)]
+        public void NonFiniteConstantEditKeepsExistingValue(double value)
+        {
+            var property = new ConstantProperty<FluidMaterialState>(5.0);
+            var state = new FluidMaterialState { Temperature = 300.0 };
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => property.SetConstantPropertyValue(value));
+
+            Assert.AreEqual("value", exception.ParamName);
+            Assert.AreEqual(5.0, property.Value);
+            Assert.AreEqual(5.0, property.Evaluate(state));
+        }
+
+        [TestMethod]
         [DataRow(5.5, 12.0)]
         [DataRow(-3.0, 0.0)]
         public void EditedTableCreatesIndependentConstant(double initialValue, double editedValue)

@@ -10,6 +10,22 @@ using MaterialDB.Utilities;
 namespace MaterialDB.IO
 {
     /// <summary>
+    /// Предоставляет имена процессов из старого файла для подготовки тепловой задачи.
+    /// </summary>
+    public interface ILegacyPhaseReactionNames
+    {
+        IReadOnlyList<string> LegacyReactionNames { get; }
+    }
+
+    /// <summary>
+    /// Предоставляет закон упрочнения из общих сведений старого материала.
+    /// </summary>
+    public interface ILegacyHardeningLaw
+    {
+        HardeningLawKind? LegacyHardeningLaw { get; }
+    }
+
+    /// <summary>
     /// Преобразует записи старой базы в доменные материалы при загрузке проекта.
     /// </summary>
     public sealed class LegacyMaterialImporter
@@ -29,11 +45,11 @@ namespace MaterialDB.IO
             var phases = structure?.Rows.Cast<DataRow>().Select(row => new
             {
                 Name = Convert.ToString(row[0], CultureInfo.InvariantCulture)!,
-                Fraction = Convert.ToDouble(row[1], CultureInfo.InvariantCulture)
+                VolumeFraction = Convert.ToDouble(row[1], CultureInfo.InvariantCulture)
             }).ToArray();
 
             if (phases is not { Length: > 0 })
-                phases = [new { Name = "phase", Fraction = 1.0 }];
+                phases = [new { Name = "phase", VolumeFraction = 1.0 }];
 
             if (item is LiquidMaterialItem)
             {
@@ -43,41 +59,50 @@ namespace MaterialDB.IO
                     ReadFluidProperty(item, CategoryEnum.Thermal, "Теплоемкость", phase.Name),
                     ReadFluidProperty(item, CategoryEnum.Thermal, "Теплопроводность", phase.Name),
                     ReadFluidProperty(item, CategoryEnum.Fluid, "Динамическая вязкость", phase.Name),
-                    phase.Fraction));
+                    phase.VolumeFraction));
                 var pressure = item.TryGetGeneralValue("Опорное давление", out var referencePressure) ? referencePressure : 1.0;
-                return new FluidMaterial(item.Name, fluidPhases, composition, structure == null ? FractionBasis.Volume : FractionBasis.Mass)
+                return new FluidMaterial(item.Name, fluidPhases, composition)
                 {
                     ReferencePressure = pressure
                 };
             }
 
-            var solidPhases = phases.Select(phase => ReadSolidPhase(item, phase.Name, phase.Fraction));
+            HardeningLawKind? hardeningLaw = null;
+            if (FindTable(item, CategoryEnum.Mechanical, "Предел текучести") is { Rows.Count: > 0 })
+            {
+                var mode = item.TryGetGeneralValue("Модель упрочнения", out var storedMode) ? storedMode : 2.0;
+                hardeningLaw = mode switch
+                {
+                    1 => HardeningLawKind.Linear,
+                    2 => HardeningLawKind.Exponential,
+                    _ => null
+                };
+            }
+
+            var solidPhases = phases.Select(phase => ReadSolidPhase(item, phase.Name, phase.VolumeFraction, hardeningLaw));
             var crystallization = FindTable(item, CategoryEnum.General, "Кристаллизация");
             var temperatures = crystallization?.Rows.Cast<DataRow>().ToDictionary(row => row[0].ToString()!, row => Convert.ToDouble(row[1], CultureInfo.InvariantCulture));
             var processNames = item.CategoryData.ContainsKey("Металлургия")
                 ? item["Металлургия"].PropertyData.Values.Select(property => property.Name).ToArray()
                 : Array.Empty<string>();
-            var result = new SolidMaterial(item.Name, solidPhases, chemicalComposition: composition)
+            double? solidusTemperature = temperatures != null && temperatures.TryGetValue("TS", out var solidus) ? solidus : null;
+            double? liquidusTemperature = temperatures != null && temperatures.TryGetValue("TL", out var liquidus) ? liquidus : null;
+            if (solidusTemperature is null && liquidusTemperature is null && processNames.Length == 0)
             {
-                InitialFractionBasis = structure == null ? FractionBasis.Volume : FractionBasis.Mass,
-                SolidusTemperature = temperatures != null && temperatures.TryGetValue("TS", out var solidus) ? solidus : null,
-                LiquidusTemperature = temperatures != null && temperatures.TryGetValue("TL", out var liquidus) ? liquidus : null,
-                MetallurgicalProcessNames = Array.AsReadOnly(processNames)
-            };
+                if (hardeningLaw is { } law)
+                    return new ImportedSolidMaterial(item.Name, solidPhases, composition, law);
 
-            var hardnessSettings = FindTable(item, CategoryEnum.General, "Модель твердости");
-            if (item.TryGetGeneralValue("Модель твердости", out var hardnessMode) && hardnessMode == 1
-                && hardnessSettings is { Columns.Count: 6 } && result.Phases.Count >= 5)
-            {
-                var indices = hardnessSettings.Rows[0].ItemArray.Skip(1).Select(index => Convert.ToInt32(index, CultureInfo.InvariantCulture)).ToArray();
-                result.UseHardnessModel = true;
-                result.HardnessModel!.Configure(indices);
+                return new SolidMaterial(item.Name, solidPhases, chemicalComposition: composition);
             }
 
-            return result;
+            return new ImportedMetalicMaterial(item.Name, solidPhases, composition, processNames, hardeningLaw)
+            {
+                SolidusTemperature = solidusTemperature,
+                LiquidusTemperature = liquidusTemperature
+            };
         }
 
-        private SolidMaterialPhase ReadSolidPhase(MaterialDBItem item, string phase, double fraction)
+        private SolidMaterialPhase ReadSolidPhase(MaterialDBItem item, string phase, double fraction, HardeningLawKind? hardeningLaw)
         {
             var mechanicalCategory = CategoryEnum.Mechanical;
             var thermalCategory = CategoryEnum.Thermal;
@@ -85,22 +110,22 @@ namespace MaterialDB.IO
             var young = ReadDirectionalProperty(item, mechanicalCategory, "Модуль Юнга", phase, orthotropic);
             var expansion = ReadDirectionalProperty(item, mechanicalCategory, "ТКЛР", phase, orthotropic);
             var poisson = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Коэффициент Пуассона", phase);
-            PlasticityModel? plasticity = null;
-            if (FindTable(item, mechanicalCategory, "Предел текучести") is { Rows.Count: > 0 })
+            var mechanics = new SolidMechanicalProperties(young, poisson, expansion);
+            var yieldStrength = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Предел текучести", phase);
+            if (yieldStrength is not UnspecifiedProperty<PhaseMaterialState>)
             {
-                var yield = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Предел текучести", phase);
-                var slope = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Коэффициент упрочнения", phase);
-                var tensile = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Предел прочности", phase);
-                var hardening = item.TryGetGeneralValue("Модель упрочнения", out var mode) ? mode : 2.0;
-                plasticity = hardening switch
+                if (hardeningLaw.HasValue)
                 {
-                    1 => new LinearHardeningModel(yield, slope, tensile),
-                    2 => new ExponentialHardeningModel(yield, slope, tensile),
-                    _ => new IdealPlasticityModel(yield)
-                };
+                    var tensileStrength = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Предел прочности", phase);
+                    var coefficient = ReadTemperatureProperty<PhaseMaterialState>(item, mechanicalCategory, "Коэффициент упрочнения", phase);
+                    mechanics.SetPlasticity(yieldStrength, tensileStrength, coefficient);
+                }
+                else
+                {
+                    mechanics.SetPlasticity(yieldStrength);
+                }
             }
 
-            var mechanics = new SolidMechanicalProperties(young, poisson, expansion, plasticity);
             var conductivity = ReadDirectionalProperty(item, thermalCategory, "Теплопроводность", phase, orthotropic);
             var density = ReadTemperatureProperty<PhaseMaterialState>(item, thermalCategory, "Плотность", phase);
             var specificHeat = ReadTemperatureProperty<PhaseMaterialState>(item, thermalCategory, "Теплоемкость", phase);
@@ -138,6 +163,9 @@ namespace MaterialDB.IO
                 for (var column = 0; column < columns.Length; column++)
                     values[row, column] = Convert.ToDouble(rows[row][columns[column]], CultureInfo.InvariantCulture);
             }
+
+            if (name == "Плотность")
+                return new TemperaturePressureDensity(temperatures, pressures, values);
 
             return new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", state => state.Pressure, 0.0);
         }
@@ -196,6 +224,33 @@ namespace MaterialDB.IO
             }
 
             return composition;
+        }
+
+        private sealed class ImportedSolidMaterial : SolidMaterial, ILegacyHardeningLaw
+        {
+            public HardeningLawKind? LegacyHardeningLaw { get; }
+
+            public ImportedSolidMaterial(string name, IEnumerable<SolidMaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition, HardeningLawKind hardeningLaw)
+                : base(name, phases, chemicalComposition: chemicalComposition)
+            {
+                LegacyHardeningLaw = hardeningLaw;
+            }
+        }
+
+        /// <summary>
+        /// Хранит данные совместимости, прочитанные вместе с металлическим материалом.
+        /// </summary>
+        private sealed class ImportedMetalicMaterial : MetalicMaterial, ILegacyPhaseReactionNames, ILegacyHardeningLaw
+        {
+            public IReadOnlyList<string> LegacyReactionNames { get; }
+            public HardeningLawKind? LegacyHardeningLaw { get; }
+
+            public ImportedMetalicMaterial(string name, IEnumerable<SolidMaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition, string[] processNames, HardeningLawKind? hardeningLaw)
+                : base(name, phases, chemicalComposition: chemicalComposition)
+            {
+                LegacyReactionNames = Array.AsReadOnly(processNames);
+                LegacyHardeningLaw = hardeningLaw;
+            }
         }
 
         /// <summary>

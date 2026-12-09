@@ -3,10 +3,13 @@ using MaterialDB.Materials;
 
 namespace MaterialDB.State
 {
-    public abstract class PhaseMaterialState : MaterialState
+    public class PhaseMaterialState : MaterialState
     {
         private readonly double[] _phaseFractions;
 
+        /// <summary>
+        /// Текущие объёмные доли в порядке фаз материала.
+        /// </summary>
         public ReadOnlyMemory<double> PhaseFractions => _phaseFractions;
 
         /// <summary>
@@ -19,7 +22,17 @@ namespace MaterialDB.State
         }
 
         /// <summary>
-        /// Копирует начальные доли из упорядоченного списка фаз материала.
+        /// Создаёт независимую копию фазового состава с заданной температурой.
+        /// </summary>
+        protected internal PhaseMaterialState(double temperature, ReadOnlySpan<double> phaseFractions)
+        {
+            Temperature = temperature;
+            _phaseFractions = phaseFractions.ToArray();
+            Update(_phaseFractions);
+        }
+
+        /// <summary>
+        /// Копирует начальные объёмные доли из упорядоченного списка фаз материала.
         /// </summary>
         protected PhaseMaterialState(double temperature, IReadOnlyList<MaterialPhase> phases)
         {
@@ -39,7 +52,7 @@ namespace MaterialDB.State
         }
 
         /// <summary>
-        /// Задаёт начальную температуру и копирует начальные доли в порядке фаз материала.
+        /// Задаёт начальную температуру и копирует начальные объёмные доли в порядке фаз материала.
         /// </summary>
         protected PhaseMaterialState(double temperature, IReadOnlyList<PhaseDefinition> phases)
         {
@@ -51,7 +64,7 @@ namespace MaterialDB.State
         }
 
         /// <summary>
-        /// Обновляет доли, переданные в порядке фаз и в основании материала.
+        /// Обновляет объёмные доли, переданные в порядке фаз материала.
         /// </summary>
         public void Update(ReadOnlySpan<double> phaseFractions)
         {

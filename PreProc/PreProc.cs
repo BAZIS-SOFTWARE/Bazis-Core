@@ -8,6 +8,7 @@ using PreProc.Interfaces;
 using Project.TaskParameters;
 using Project.Tasks.Functions;
 using Project.Tasks.LocalFrames;
+using MaterialDB.IO;
 using MaterialDB.Materials;
 
 namespace PreProc
@@ -263,8 +264,14 @@ namespace PreProc
                 if (material == null)
                     throw new InvalidOperationException("An active material condition has no material.");
 
-                if (material is SolidMaterial solid)
-                    reactions.UnionWith(solid.MetallurgicalProcessNames);
+                if (material is SolidMaterial)
+                {
+                    foreach (var reaction in material.PhaseTransitions)
+                        reactions.Add(reaction.Name);
+                }
+
+                if (material is ILegacyPhaseReactionNames legacyMaterial)
+                    reactions.UnionWith(legacyMaterial.LegacyReactionNames);
             }
 
             thermal.MetallurgicalProcesses = reactions.ToList();

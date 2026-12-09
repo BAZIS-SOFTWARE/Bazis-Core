@@ -10,6 +10,7 @@ interface "IMaterialProperty<TState>" as Property {
 }
 class "CompiledFormulaProperty<TState>" as Formula {
   + ExpressionText : string
+  + SetPropertyFormula(expression : string)
 }
 class "FormulaPropertyFactory" as Factory {
   + CreateFluidProperty(expression : string, allowShearRate : bool) : CompiledFormulaProperty<FluidMaterialState>

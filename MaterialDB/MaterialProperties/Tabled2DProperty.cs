@@ -29,6 +29,22 @@ namespace MaterialDB.MaterialProperties
         }
 
         /// <summary>
+        /// Возвращает значение свойства в существующем узле таблицы без интерполяции.
+        /// </summary>
+        public double GetPropertyTableValue(double temperature, double secondCoordinate)
+        {
+            return _table.GetPropertyTableValue(temperature, secondCoordinate);
+        }
+
+        /// <summary>
+        /// Изменяет значение свойства в существующем узле таблицы.
+        /// </summary>
+        public void SetPropertyTableValue(double temperature, double secondCoordinate, double value)
+        {
+            _table.SetPropertyTableValue(temperature, secondCoordinate, value);
+        }
+
+        /// <summary>
         /// Интерполирует свойство по температуре и второй координате текущего состояния.
         /// </summary>
         public double Evaluate(in TState state)

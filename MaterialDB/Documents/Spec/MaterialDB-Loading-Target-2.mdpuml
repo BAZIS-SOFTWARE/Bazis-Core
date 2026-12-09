@@ -30,6 +30,8 @@ package "MaterialDB.MaterialProperties" {
   class "Tabled2DProperty<TState>" as TabledProperty {
     - _getSecondCoordinate : Func<TState, double?>
     + Tabled2DProperty(temperatures, secondAxis, values, secondAxisName, getSecondCoordinate, minimumAxisValue)
+    + GetPropertyTableValue(temperature : double, secondCoordinate : double) : double
+    + SetPropertyTableValue(temperature : double, secondCoordinate : double, value : double)
   }
 }
 
@@ -38,6 +40,8 @@ package "MaterialDB.Core" {
     ~ Temperatures : ReadOnlySpan<double>
     ~ SecondAxis : ReadOnlySpan<double>
     ~ this[temperatureIndex : int, secondAxisIndex : int] : double
+    ~ GetPropertyTableValue(temperature : double, secondCoordinate : double) : double
+    ~ SetPropertyTableValue(temperature : double, secondCoordinate : double, value : double)
     + Evaluate(temperature : double, coordinate : double, parameterName : string) : double
   }
 }

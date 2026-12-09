@@ -1,4 +1,5 @@
 using MaterialDB.FunctionData;
+using MaterialDB;
 using MaterialDB.MaterialData;
 using MaterialDB.Materials;
 using MaterialDB.State;
@@ -61,6 +62,7 @@ namespace TestProject_test.Project
                 var functionName = "База функций.jsf";
                 var materials = new MaterialDBData();
                 var material = new SolidMaterialItem("Сталь");
+                material[CategoryEnum.Mechanical]["Предел текучести"].DataTable.Rows.Add(20.0, 200.0);
                 materials.Add(material.Name, material);
                 var functions = new FunctionDBData();
                 var table = new DataTable();
@@ -109,17 +111,41 @@ namespace TestProject_test.Project
         /// Проверяет привязку к доменным материалам и запись ключей, отличных от отображаемых имён.
         /// </summary>
         [TestMethod]
-        public void TaskData_RoundTripsLegacyMaterialAssignmentsByCatalogKey()
+        [DataRow(true)]
+        [DataRow(false)]
+        public void TaskData_RoundTripsLegacyMaterialAssignmentsByCatalogKey(bool hasCrystallization)
         {
             var folder = Path.Combine(Path.GetTempPath(), $"materials-{Guid.NewGuid():N}");
             Directory.CreateDirectory(folder);
             try
             {
                 var oldSteel = new SolidMaterialItem("Display steel");
+                if (hasCrystallization)
+                    oldSteel[CategoryEnum.Mechanical]["Предел текучести"].DataTable.Rows.Add(20.0, 200.0);
+                else
+                    oldSteel[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+
                 var oldFluid = new LiquidMaterialItem("Display fluid");
                 var density = oldSteel[CategoryEnum.Thermal]["Плотность"].DataTable;
                 density.Rows.Add(20.0, 2.0);
                 density.Rows.Add(100.0, 6.0);
+                var structure = new DataTable();
+                structure.Columns.Add("Фаза", typeof(string));
+                structure.Columns.Add("Масс.доли", typeof(double));
+                structure.Rows.Add("liquid", 0.5);
+                structure.Rows.Add("vapor", 0.5);
+#pragma warning disable CS0618
+                var structureProperty = new PropertyItem("Структура", "", "", "", structure, ArgumentKind.Descriptor);
+#pragma warning restore CS0618
+                oldFluid[CategoryEnum.General].PropertyData.Add("Структура", structureProperty);
+                var fluidDensity = oldFluid[CategoryEnum.Thermal]["Плотность"].DataTable;
+                fluidDensity.Columns[1].ColumnName = "liquid";
+                fluidDensity.Columns.Add("vapor", typeof(double));
+                fluidDensity.Rows.Add(20.0, 2.0, 8.0);
+                var fluidHeat = oldFluid[CategoryEnum.Thermal]["Теплоемкость"].DataTable;
+                fluidHeat.Columns[1].ColumnName = "liquid";
+                fluidHeat.Columns.Add("vapor", typeof(double));
+                fluidHeat.Rows.Add(20.0, 10.0, 30.0);
                 var viscosity = oldFluid[CategoryEnum.Fluid]["Динамическая вязкость"].DataTable;
                 viscosity.Rows.Add(20.0, 0.25);
 
@@ -149,12 +175,27 @@ namespace TestProject_test.Project
                 Assert.AreSame(task.Materials["fluid"], fluid.Material);
                 Assert.AreEqual(2.0, beam.Diameter);
                 var solid = task.Materials.Values.OfType<SolidMaterial>().Single();
+                if (hasCrystallization)
+                {
+                    var metal = task.Materials.Values.OfType<MetalicMaterial>().Single();
+                    Assert.AreEqual(1400.0, metal.SolidusTemperature);
+                    Assert.AreEqual(1500.0, metal.LiquidusTemperature);
+                }
+                else
+                {
+                    Assert.AreEqual(typeof(SolidMaterial), solid.GetType());
+                }
+
                 var solidState = new TermalSolidMaterialState(60.0, solid.Phases);
                 Assert.AreEqual(4.0, solid.GetDensity(solidState));
 
                 var coolant = task.Materials.Values.OfType<FluidMaterial>().Single();
                 var coolantState = new FluidMaterialState(60.0, coolant.Phases);
-                var fluidPhase = coolant.Phases.OfType<FluidMaterialPhase>().Single();
+                var fluidPhase = coolant.Phases.OfType<FluidMaterialPhase>().First();
+                Assert.AreEqual(0.5, coolantState.PhaseFractions.Span[0]);
+                Assert.AreEqual(0.5, coolantState.PhaseFractions.Span[1]);
+                Assert.AreEqual(5.0, coolant.GetDensity(coolantState), 1e-12);
+                Assert.AreEqual(26.0, coolant.GetSpecificHeat(coolantState), 1e-12);
                 Assert.AreEqual(0.25, fluidPhase.DynamicViscosity.Evaluate(coolantState));
 
                 var savedPath = Path.Combine(folder, "saved.bpf2");

@@ -11,7 +11,9 @@ namespace MaterialDB.Core
 
         internal ReadOnlySpan<double> Temperatures => _temperatures;
         internal ReadOnlySpan<double> SecondAxis => _secondAxis;
-        internal double this[int temperatureIndex, int secondAxisIndex] => _values[temperatureIndex, secondAxisIndex];
+
+        // впервые вижу такое решение. В будущем нужно посмотреть как оно себя покажет
+        internal double this[int temperatureIndex, int secondAxisIndex] => Volatile.Read(ref _values[temperatureIndex, secondAxisIndex]);
 
         public Table2D(double[] temperatures, double[] secondAxis, double[,] values, string secondAxisName, string axisParameterName, string valuesParameterName, double minimumAxisValue = double.NegativeInfinity)
         {
@@ -39,6 +41,43 @@ namespace MaterialDB.Core
         }
 
         /// <summary>
+        /// Возвращает сохранённое значение в узле с заданными координатами.
+        /// </summary>
+        internal double GetPropertyTableValue(double temperature, double secondCoordinate)
+        {
+            ref var nodeValue = ref GetNodeValueReference(temperature, secondCoordinate);
+            return Volatile.Read(ref nodeValue);
+        }
+
+        /// <summary>
+        /// Изменяет значение в существующем узле без изменения осей таблицы.
+        /// </summary>
+        internal void SetPropertyTableValue(double temperature, double secondCoordinate, double value)
+        {
+            if (!double.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The property value must be finite.");
+
+            ref var nodeValue = ref GetNodeValueReference(temperature, secondCoordinate);
+            Volatile.Write(ref nodeValue, value);
+        }
+
+        /// <summary>
+        /// Находит элемент массива, соответствующий существующему узлу.
+        /// </summary>
+        private ref double GetNodeValueReference(double temperature, double secondCoordinate)
+        {
+            var temperatureIndex = Array.BinarySearch(_temperatures, temperature);
+            if (temperatureIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(temperature), temperature, "No table node has the specified temperature.");
+
+            var secondAxisIndex = Array.BinarySearch(_secondAxis, secondCoordinate);
+            if (secondAxisIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(secondCoordinate), secondCoordinate, $"No table node has the specified {_secondAxisName}.");
+
+            return ref _values[temperatureIndex, secondAxisIndex];
+        }
+
+        /// <summary>
         /// Интерполирует по температуре в столбцах, затем по координате второй оси.
         /// </summary>
         public double Evaluate(double temperature, double coordinate, string parameterName)
@@ -46,12 +85,12 @@ namespace MaterialDB.Core
             var columns = LinearInterpolation.FindInterval(_secondAxis, coordinate, _secondAxisName, parameterName);
             var rows = LinearInterpolation.FindInterval(_temperatures, temperature, "temperature", parameterName);
 
-            var lowerValue = rows.Interpolate(_values[rows.LowerIndex, columns.LowerIndex], _values[rows.UpperIndex, columns.LowerIndex]);
+            var lowerValue = rows.Interpolate(this[rows.LowerIndex, columns.LowerIndex], this[rows.UpperIndex, columns.LowerIndex]);
 
             if (columns.LowerIndex == columns.UpperIndex)
                 return lowerValue;
 
-            var upperValue = rows.Interpolate(_values[rows.LowerIndex, columns.UpperIndex], _values[rows.UpperIndex, columns.UpperIndex]);
+            var upperValue = rows.Interpolate(this[rows.LowerIndex, columns.UpperIndex], this[rows.UpperIndex, columns.UpperIndex]);
 
             return columns.Interpolate(lowerValue, upperValue);
         }

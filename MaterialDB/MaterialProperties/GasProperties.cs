@@ -1,4 +1,6 @@
-﻿using MaterialDB.MaterialProperties;
+﻿using MaterialDB.Core;
+using MaterialDB.Interfaces;
+using MaterialDB.MaterialProperties;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,6 +51,33 @@ namespace MaterialDB.Models
             var temperatureFactor = Math.Pow(temperature / _coefficients.T0, 1.5);
             var sutherlandFactor = (_coefficients.T0 + _coefficients.S) / (temperature + _coefficients.S);
             return _coefficients.Mu0 * temperatureFactor * sutherlandFactor;
+        }
+    }
+
+    /// <summary>
+    /// Задаёт плотность фазы флюида по температуре и давлению.
+    /// </summary>
+    public sealed class TemperaturePressureDensity : IMaterialProperty<FluidMaterialState>, ITemperatureTable2DSource<FluidMaterialState>
+    {
+        private readonly Table2D _table;
+
+        Table2D ITemperatureTable2DSource<FluidMaterialState>.Table => _table;
+
+        /// <summary>
+        /// Задаёт температурные строки, столбцы давления и значения плотности в узлах.
+        /// </summary>
+        public TemperaturePressureDensity(double[] temperatures, double[] pressures, double[,] densities)
+        {
+            _table = new Table2D(temperatures, pressures, densities, "pressure", nameof(pressures), nameof(densities), minimumAxisValue: 0.0);
+        }
+
+        /// <summary>
+        /// Интерполирует плотность по температуре и давлению текущего состояния.
+        /// </summary>
+        public double Evaluate(in FluidMaterialState state)
+        {
+            ArgumentNullException.ThrowIfNull(state);
+            return _table.Evaluate(state.Temperature, state.Pressure, nameof(state));
         }
     }
 }

@@ -7,39 +7,53 @@ title MaterialDB — материалы и свойства твёрдого т�
 package "MaterialDB.Materials" {
   abstract class Material {
     + Name : string
-    + Phases : IReadOnlyList<MaterialPhase>
-    + FractionBasis : FractionBasis
-    + InitialFractionBasis : FractionBasis
+    + {abstract} Phases : IReadOnlyList<MaterialPhase>
+    + PhaseTransitions : IReadOnlyList<PhaseReaction>
     + ChemicalComposition : IReadOnlyDictionary<ChemElement, float>
     # GetValidatedPhaseFractions(state : PhaseMaterialState) : ReadOnlySpan<double>
     + UpdateChemicalComposition(chemicalComposition)
   }
   abstract class "Material<TState>" as TypedMaterial {
-    + {abstract} GetDensity(in state : TState) : double
-    + {abstract} GetSpecificHeat(in state : TState) : double
+    + Phases : IReadOnlyList<MaterialPhase<TState>>
+    + GetDensity(in state : TState) : double
+    + GetSpecificHeat(in state : TState) : double
   }
   class MaterialCatalog {
     + Name : string
     + this[key] : Material
     + GetKey(material) : string
   }
-  enum FractionBasis {
-    Volume
-    Mass
-  }
   abstract class MaterialPhase [[MaterialDB-SolidMaterial-2.mdpuml]]
+  abstract class "MaterialPhase<TState>" as TypedPhase [[MaterialDB-SolidMaterial-2.mdpuml]]
   class SolidMaterialPhase [[MaterialDB-SolidMaterial-2.mdpuml]]
   class FluidMaterialPhase [[MaterialDB-SolidMaterial-2.mdpuml]]
   class FluidMaterial {
     + GetThermalConductivity(in state : FluidMaterialState) : double
-    + FluidMaterial(name, phases, chemicalComposition = null, fractionBasis = Volume)
+    + FluidMaterial(name, phases, chemicalComposition = null, phaseTransitions = null)
   }
   class SolidMaterial {
     + GetThermalConductivity(in state : PhaseMaterialState) : double[]
-    + Reactions : IReadOnlyList<MetallurgyReaction>
-    + UseHardnessModel : bool
-    + HardnessModel : HardnessModel?
     + SolidMaterial(...)
+  }
+  class MetalicMaterial {
+    + SolidusTemperature : double?
+    + LiquidusTemperature : double?
+    + MetalicMaterial(name, phases, phaseTransitions = null, chemicalComposition = null)
+  }
+}
+
+package "MaterialDB.IO" {
+  interface ILegacyPhaseReactionNames {
+    + LegacyReactionNames : IReadOnlyList<string>
+  }
+  interface ILegacyHardeningLaw {
+    + LegacyHardeningLaw : HardeningLawKind?
+  }
+  class ImportedSolidMaterial
+  class ImportedMetalicMaterial
+  class LegacyMaterialImporter {
+    + Import(item : MaterialDBItem) : Material
+    + Import(database : MaterialDBData) : MaterialCatalog
   }
 }
 
@@ -52,7 +66,8 @@ package "MaterialDB.State" {
     + FluidMaterialState()
     + FluidMaterialState(temperature : double, phases : IReadOnlyList<MaterialPhase>)
   }
-  abstract class PhaseMaterialState {
+  class PhaseMaterialState {
+    # PhaseMaterialState(temperature, phaseFractions)
     - _phaseFractions : double[]
     + PhaseFractions : ReadOnlyMemory<double>
     + Update(phaseFractions : ReadOnlySpan<double>)
@@ -68,14 +83,18 @@ package "MaterialDB.MaterialProperties" {
   }
   class "Tabled1DProperty<TState>" as Tabled1D {
     + Tabled1DProperty(table : Table1D)
+    + GetPropertyTableValue(temperature : double) : double
+    + SetPropertyTableValue(temperature : double, value : double)
   }
   class SolidMechanicalProperties {
     + YoungModulus : OrthotropicProperty<PhaseMaterialState>
     + PoissonRatio : IMaterialProperty<PhaseMaterialState>
     + ThermalExpansion : OrthotropicProperty<PhaseMaterialState>
-    + Plasticity : PlasticityModel?
-    + SolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, plasticity = null)
-    + SolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, yieldStrength)
+    + YieldStrength : IMaterialProperty<PhaseMaterialState>?
+    + TensileStrength : IMaterialProperty<PhaseMaterialState>?
+    + HardeningCoefficient : IMaterialProperty<PhaseMaterialState>?
+    + SolidMechanicalProperties(youngModulus, poissonRatio, thermalExpansion, yieldStrength = null)
+    + SetPlasticity(yieldStrength, tensileStrength, hardeningCoefficient)
   }
   class "OrthotropicProperty<TState>" as Orthotropic {
     + X : IMaterialProperty<TState>
@@ -87,12 +106,25 @@ package "MaterialDB.MaterialProperties" {
 
 package "MaterialDB.Core" {
   class Table1D {
+    ~ GetPropertyTableValue(temperature : double) : double
+    ~ SetPropertyTableValue(temperature : double, value : double)
     + Evaluate(temperature : double) : double
   }
 }
 
 package "MaterialDB.Models" {
-  abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
+  class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
+  class MetallurgicalModel {
+    + Calc(in initialState, startTemperature, endTemperature, timeStep, stepCount, reactions) : PhaseMaterialState
+  }
+  abstract class PhaseReaction {
+    + SourcePhaseIndex : int
+    + ProductPhaseIndex : int
+    + EvaluateIncrement(in state : PhaseMaterialState, timeStep : double) : double
+    # {abstract} CalculateIncrement(in state : PhaseMaterialState, timeStep : double) : double
+  }
+  class KostinenReaction
+  class AvramiReaction
   class HardnessModel {
     + PhaseIndices : int[]
     + HardnessModel(chemicalComposition, phaseCount)
@@ -112,10 +144,19 @@ Material <|-- TypedMaterial
 MaterialCatalog --> Material
 TypedMaterial <|-- SolidMaterial : PhaseMaterialState
 TypedMaterial <|-- FluidMaterial : FluidMaterialState
-Material --> "1..*" MaterialPhase : Phases
-Material --> FractionBasis
-MaterialPhase <|-- SolidMaterialPhase
-MaterialPhase <|-- FluidMaterialPhase
+SolidMaterial <|-- MetalicMaterial
+SolidMaterial <|-- ImportedSolidMaterial
+MetalicMaterial <|-- ImportedMetalicMaterial
+ILegacyPhaseReactionNames <|.. ImportedMetalicMaterial
+ILegacyHardeningLaw <|.. ImportedSolidMaterial
+ILegacyHardeningLaw <|.. ImportedMetalicMaterial
+LegacyMaterialImporter ..> ImportedMetalicMaterial : импорт старых .jsf
+LegacyMaterialImporter ..> ImportedSolidMaterial : импорт старых .jsf
+TypedMaterial --> "1..*" TypedPhase : Phases
+Material --> "0..*" PhaseReaction : PhaseTransitions
+MaterialPhase <|-- TypedPhase
+TypedPhase <|-- SolidMaterialPhase : PhaseMaterialState
+TypedPhase <|-- FluidMaterialPhase : FluidMaterialState
 SolidMaterialPhase --> Orthotropic : ThermalConductivity
 SolidMaterialPhase --> SolidMechanicalProperties
 IMaterialState <|.. MaterialState
@@ -124,24 +165,33 @@ MaterialState <|-- PhaseMaterialState
 PhaseMaterialState <|-- TermalSolidMaterialState
 PhaseMaterialState ..> MaterialPhase : начальные доли
 PhaseMaterialState ..> PhaseDefinition : прежний конструктор
-SolidMaterial --> "0..1" HardnessModel
+PhaseReaction <|-- KostinenReaction
+PhaseReaction <|-- AvramiReaction
+MetallurgicalModel ..> PhaseReaction : интегрирует реакции
+MetallurgicalModel ..> PhaseMaterialState : возвращает новое состояние
 SolidMechanicalProperties --> Orthotropic
 SolidMechanicalProperties --> Property
-SolidMechanicalProperties --> "0..1" PlasticityModel
+PlasticityModel --> SolidMechanicalProperties
 Orthotropic --> Property : X, Y, Z
 Property <|.. Tabled1D
 Tabled1D --> Table1D
 
 note bottom of SolidMaterial
-  Конструктор принимает name и структурные фазы,
-  reactions = null, chemicalComposition = null,
-  useHardnessModel = false.
+  Конструктор принимает имя, фазы,
+  необязательные переходы и химический состав.
   [[MaterialDB-SolidMaterial-2.mdpuml Фазы материала]]
 end note
 
+note bottom of MetalicMaterial
+  При создании каждая фаза должна
+  иметь заданный предел текучести.
+end note
+
 note bottom of PhaseMaterialState
-  Точка хранит свой массив долей.
+  Точка хранит свой массив объёмных долей.
   Порядок задаётся при создании точки.
+  Конструктор от температуры и долей доступен
+  внутри MaterialDB и наследникам.
   Update проверяет доли перед записью.
   [[MaterialDB-SolidMaterial-1.mdpuml Механическое состояние точки]]
 end note
@@ -151,21 +201,16 @@ note top of Material
   Состав хранится как копия только для чтения.
   По умолчанию содержание элементов равно нулю.
   При обновлении проверяется переданный состав.
-  Основание долей задаётся на уровне материала.
-  SolidMaterial использует Volume.
-  У флюидов по умолчанию Volume, доступен Mass.
-  Плотность и теплоёмкость вычисляют наследники.
-  SolidMaterial использует формулы объёмных долей.
-  FluidMaterial выбирает формулы по FractionBasis.
+  Material<TState> вычисляет плотность по объёмным долям.
+  Для удельной теплоёмкости используются массовые веса.
   Теплопроводность усредняется по объёмным долям.
   Для твёрдого тела результат имеет порядок X, Y, Z.
 end note
 
-note bottom of SolidMechanicalProperties
-  Для упругого материала Plasticity = null.
-  Конструктор со свойством предела текучести
-  создаёт IdealPlasticityModel.
-  [[MaterialDB-SolidMaterial-1.mdpuml Модели пластичности]]
+note bottom of PlasticityModel
+  Клиент создаёт модель из свойств фазы
+  и выбирает закон упрочнения.
+  [[MaterialDB-SolidMaterial-1.mdpuml Расчёт упрочнения]]
 end note
 
 note bottom of Orthotropic
@@ -175,11 +220,10 @@ end note
 
 note bottom of HardnessModel
   Требуется не менее пяти фаз материала.
-  При включении назначаются индексы 0–4.
+  Конструктор назначает индексы 0–4.
   Configure проверяет и копирует пять различных индексов.
   Порядок индексов — феррит, перлит, бейнит,
   мартенсит и аустенит.
   Доли назначенных фаз используются без перенормировки.
-  Новый химсостав обновляет модель с теми же назначениями.
 end note
 @enduml

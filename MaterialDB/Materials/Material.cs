@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using MaterialDB.MaterialData;
+using MaterialDB.Models;
 using MaterialDB.State;
 
 namespace MaterialDB.Materials
@@ -9,28 +10,24 @@ namespace MaterialDB.Materials
         private volatile IReadOnlyDictionary<ChemElement, float> _chemicalComposition;
 
         public string Name { get; }
-        public IReadOnlyList<MaterialPhase> Phases { get; }
-        public FractionBasis FractionBasis { get; }
-        public FractionBasis InitialFractionBasis { get; internal init; }
+        public abstract IReadOnlyList<MaterialPhase> Phases { get; }
+        public IReadOnlyList<PhaseReaction> PhaseTransitions { get; }
         public IReadOnlyDictionary<ChemElement, float> ChemicalComposition => _chemicalComposition;
 
         /// <summary>
-        /// Создаёт материал, копирует упорядоченный список фаз и химический состав.
+        /// Проверяет фазы и копирует переходы и химический состав материала.
         /// </summary>
-        protected Material(string name, IEnumerable<MaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, FractionBasis fractionBasis = FractionBasis.Volume)
+        protected Material(string name, IReadOnlyList<MaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, IEnumerable<PhaseReaction>? phaseTransitions = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             ArgumentNullException.ThrowIfNull(phases);
-            if (!Enum.IsDefined(fractionBasis))
-                throw new ArgumentOutOfRangeException(nameof(fractionBasis), "The phase fraction basis must be Volume or Mass.");
 
-            var materialPhases = phases.ToArray();
-            if (materialPhases.Length == 0)
+            if (phases.Count == 0)
                 throw new ArgumentException("The material must contain at least one phase.", nameof(phases));
 
             var phaseNames = new HashSet<string>(StringComparer.Ordinal);
             var totalFraction = 0.0;
-            foreach (var phase in materialPhases)
+            foreach (var phase in phases)
             {
                 if (phase is null || !phaseNames.Add(phase.Name))
                     throw new ArgumentException("Material phases must be nonnull and have unique names.", nameof(phases));
@@ -41,10 +38,18 @@ namespace MaterialDB.Materials
             if (Math.Abs(totalFraction - 1.0) > MaterialPhase.FractionSumTolerance)
                 throw new ArgumentException("Initial fractions must sum to one within 1e-6.", nameof(phases));
 
+            var materialTransitions = phaseTransitions?.ToArray() ?? Array.Empty<PhaseReaction>();
+            foreach (var transition in materialTransitions)
+            {
+                if (transition is null)
+                    throw new ArgumentException("The phase transition collection must not contain null entries.", nameof(phaseTransitions));
+
+                if (transition.SourcePhaseIndex >= phases.Count || transition.ProductPhaseIndex >= phases.Count)
+                    throw new ArgumentException("Both phases of each transition must belong to the material.", nameof(phaseTransitions));
+            }
+
             Name = name;
-            Phases = Array.AsReadOnly(materialPhases);
-            FractionBasis = fractionBasis;
-            InitialFractionBasis = fractionBasis;
+            PhaseTransitions = Array.AsReadOnly(materialTransitions);
 
             var materialComposition = chemicalComposition is null
                 ? Enum.GetValues<ChemElement>().Where(element => element != ChemElement.None).ToDictionary(element => element, _ => 0.0f)
@@ -53,7 +58,7 @@ namespace MaterialDB.Materials
         }
 
         /// <summary>
-        /// Проверяет число, диапазон и сумму текущих долей фаз точки.
+        /// Проверяет число, диапазон и сумму текущих объёмных долей фаз точки.
         /// </summary>
         protected ReadOnlySpan<double> GetValidatedPhaseFractions(PhaseMaterialState state)
         {
@@ -78,7 +83,7 @@ namespace MaterialDB.Materials
         }
 
         /// <summary>
-        /// Проверяет и заменяет химический состав материала, пересчитывая зависимые модели.
+        /// Проверяет и заменяет химический состав материала.
         /// </summary>
         public void UpdateChemicalComposition(IEnumerable<KeyValuePair<ChemElement, float>> chemicalComposition)
         {
@@ -91,37 +96,88 @@ namespace MaterialDB.Materials
                     throw new ArgumentException($"The content of element {element.Key} must be finite and nonnegative.", nameof(chemicalComposition));
             }
 
-            var updatedComposition = new ReadOnlyDictionary<ChemElement, float>(values);
-            RebuildChemicalModels(updatedComposition);
-            _chemicalComposition = updatedComposition;
-        }
-
-        /// <summary>
-        /// Пересчитывает зависимые модели перед сохранением нового состава.
-        /// </summary>
-        private protected virtual void RebuildChemicalModels(IReadOnlyDictionary<ChemElement, float> chemicalComposition)
-        {
+            _chemicalComposition = new ReadOnlyDictionary<ChemElement, float>(values);
         }
     }
 
-    public abstract class Material<TState> : Material where TState : IMaterialState
+    public abstract class Material<TState> : Material where TState : PhaseMaterialState
     {
+        public sealed override IReadOnlyList<MaterialPhase<TState>> Phases { get; }
+
         /// <summary>
-        /// Создаёт материал со свойствами, вычисляемыми по состоянию заданного типа.
+        /// Копирует типизированные фазы и создаёт материал со свойствами для заданного состояния.
         /// </summary>
-        protected Material(string name, IEnumerable<MaterialPhase> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, FractionBasis fractionBasis = FractionBasis.Volume)
-            : base(name, phases, chemicalComposition, fractionBasis)
+        protected Material(string name, IEnumerable<MaterialPhase<TState>> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition = null, IEnumerable<PhaseReaction>? phaseTransitions = null)
+            : this(name, phases is null ? throw new ArgumentNullException(nameof(phases)) : Array.AsReadOnly<MaterialPhase<TState>>([.. phases]), chemicalComposition, phaseTransitions)
         {
         }
 
         /// <summary>
-        /// Вычисляет эффективную плотность по текущим долям фаз с учётом их основания.
+        /// Сохраняет единственную копию списка фаз после проверки в базовом классе.
         /// </summary>
-        public abstract double GetDensity(in TState state);
+        private Material(string name, ReadOnlyCollection<MaterialPhase<TState>> phases, IEnumerable<KeyValuePair<ChemElement, float>>? chemicalComposition, IEnumerable<PhaseReaction>? phaseTransitions)
+            : base(name, phases, chemicalComposition, phaseTransitions)
+        {
+            Phases = phases;
+        }
 
         /// <summary>
-        /// Вычисляет удельную массовую теплоёмкость при фиксированном фазовом составе.
+        /// Вычисляет эффективную плотность по текущим объёмным долям фаз.
         /// </summary>
-        public abstract double GetSpecificHeat(in TState state);
+        public virtual double GetDensity(in TState state)
+        {
+            var fractions = GetValidatedPhaseFractions(state);
+            var effectiveDensity = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                var phase = Phases[i];
+                var density = phase.Density.Evaluate(in state);
+                if (!double.IsFinite(density) || density <= 0.0)
+                    throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                effectiveDensity += fraction * density;
+            }
+
+            if (!double.IsFinite(effectiveDensity) || effectiveDensity <= 0.0)
+                throw new InvalidOperationException("The effective density must be finite and positive.");
+            return effectiveDensity;
+        }
+
+        /// <summary>
+        /// Вычисляет удельную теплоёмкость в Дж/(кг·К), используя объёмные доли и плотности фаз.
+        /// </summary>
+        public virtual double GetSpecificHeat(in TState state)
+        {
+            var fractions = GetValidatedPhaseFractions(state);
+            var volumetricHeatCapacity = 0.0;
+            var effectiveDensity = 0.0;
+            for (var i = 0; i < fractions.Length; i++)
+            {
+                var fraction = fractions[i];
+                if (fraction == 0.0)
+                    continue;
+
+                var phase = Phases[i];
+                var heat = phase.SpecificHeat.Evaluate(in state);
+                var density = phase.Density.Evaluate(in state);
+                if (!double.IsFinite(heat) || heat < 0.0)
+                    throw new InvalidOperationException("Phase specific heat must be finite and nonnegative.");
+                if (!double.IsFinite(density) || density <= 0.0)
+                    throw new InvalidOperationException("Phase density must be finite and positive.");
+
+                var massWeight = fraction * density;
+                volumetricHeatCapacity += massWeight * heat;
+                effectiveDensity += massWeight;
+            }
+
+            var specificHeat = volumetricHeatCapacity / effectiveDensity;
+            if (!double.IsFinite(effectiveDensity) || effectiveDensity <= 0.0 || !double.IsFinite(specificHeat))
+                throw new InvalidOperationException("The effective specific heat must be finite and the effective density must be finite and positive.");
+            return specificHeat;
+        }
     }
 }

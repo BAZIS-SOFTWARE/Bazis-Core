@@ -2,6 +2,7 @@ using System.Data;
 using MaterialDB.Interfaces;
 using MaterialDB.IO;
 using MaterialDB.MaterialProperties;
+using MaterialDB.Models;
 using MaterialDB.State;
 
 namespace TestProject_test.MaterialDB
@@ -14,6 +15,69 @@ namespace TestProject_test.MaterialDB
             (temperatures, pressures, values) => new Tabled2DProperty<FluidMaterialState>(temperatures, pressures, values, "pressure", materialState => materialState.Pressure);
         private readonly Func<double[], double[], double[,], Tabled2DProperty<FluidMaterialState>> createLiquidViscosityProperty =
             (temperatures, shearRates, values) => new Tabled2DProperty<FluidMaterialState>(temperatures, shearRates, values, "shear rate", materialState => materialState.ShearRate, minimumAxisValue: 0.0);
+
+        [TestMethod]
+        [DataRow(20.0, 3.0, 0.0, 6.0)]
+        [DataRow(30.0, 2.0, 1.0, 6.0)]
+        [DataRow(40.0, 1.0, 3.0, 4.0)]
+        public void RebuiltDensityTableUsesPressureAsTheSecondCoordinate(double temperature, double pressure, double shearRate, double expected)
+        {
+            var values = new[,] { { 2.0, 6.0 }, { 4.0, 12.0 } };
+            var original = new TemperaturePressureDensity([20.0, 40.0], [1.0, 3.0], values);
+            var editableTable = adapter.CreateTable(original);
+            var density = adapter.BuildProperty(editableTable, (temperatures, pressures, densities) => new TemperaturePressureDensity(temperatures, pressures, densities));
+            var state = new FluidMaterialState { Temperature = temperature, Pressure = pressure, ShearRate = shearRate };
+
+            Assert.AreEqual(expected, density.Evaluate(in state), 1e-12);
+        }
+
+        [TestMethod]
+        public void SetPropertyTableValueUpdatesExistingTwoDimensionalNode()
+        {
+            var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
+            var property = createGasProperty([300.0, 400.0], [100.0, 200.0], values);
+            var node = new FluidMaterialState { Temperature = 400.0, Pressure = 200.0 };
+            var midpoint = new FluidMaterialState { Temperature = 350.0, Pressure = 150.0 };
+
+            property.SetPropertyTableValue(400.0, 200.0, 9.0);
+            var editableTable = adapter.CreateTable(property);
+
+            Assert.AreEqual(9.0, property.GetPropertyTableValue(400.0, 200.0));
+            Assert.AreEqual(3.0, property.GetPropertyTableValue(400.0, 100.0));
+            Assert.AreEqual(9.0, property.Evaluate(node));
+            Assert.AreEqual(3.75, property.Evaluate(midpoint));
+            Assert.AreEqual(9.0, editableTable.Rows[1].Field<double>(2));
+        }
+
+        [TestMethod]
+        [DataRow(350.0, 200.0, "temperature")]
+        [DataRow(400.0, 150.0, "secondCoordinate")]
+        [DataRow(400.0, double.PositiveInfinity, "secondCoordinate")]
+        public void GetPropertyTableValueRejectsCoordinatesOutsideTwoDimensionalNodes(double temperature, double pressure, string parameter)
+        {
+            var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
+            var property = createGasProperty([300.0, 400.0], [100.0, 200.0], values);
+
+            var exception = Assert.ThrowsException<ArgumentOutOfRangeException>(() => property.GetPropertyTableValue(temperature, pressure));
+
+            Assert.AreEqual(parameter, exception.ParamName);
+        }
+
+        [TestMethod]
+        [DataRow(350.0, 200.0, 9.0, "temperature")]
+        [DataRow(400.0, 150.0, 9.0, "secondCoordinate")]
+        [DataRow(400.0, 200.0, double.PositiveInfinity, "value")]
+        public void InvalidTwoDimensionalNodeEditKeepsExistingValue(double temperature, double pressure, double value, string parameter)
+        {
+            var values = new[,] { { 1.0, 2.0 }, { 3.0, 5.0 } };
+            var property = createGasProperty([300.0, 400.0], [100.0, 200.0], values);
+            var node = new FluidMaterialState { Temperature = 400.0, Pressure = 200.0 };
+
+            var exception = Assert.ThrowsException<ArgumentOutOfRangeException>(() => property.SetPropertyTableValue(temperature, pressure, value));
+
+            Assert.AreEqual(parameter, exception.ParamName);
+            Assert.AreEqual(5.0, property.Evaluate(node));
+        }
 
         [TestMethod]
         public void CreateTableAcceptsBothCoordinatesThroughSharedInterface()

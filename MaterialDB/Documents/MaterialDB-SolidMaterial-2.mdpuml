@@ -9,17 +9,25 @@ package "MaterialDB.Materials" {
   abstract class MaterialPhase {
     + Name : string
     + InitialFraction : double
+    + {abstract} IsCompressible : bool
+  }
+  abstract class "MaterialPhase<TState>" as TypedPhase {
+    + Density : IMaterialProperty<TState>
+    + SpecificHeat : IMaterialProperty<TState>
+    + IsCompressible : bool
   }
   class SolidMaterialPhase {
-    + Density : IMaterialProperty<PhaseMaterialState>
-    + SpecificHeat : IMaterialProperty<PhaseMaterialState>
     + ThermalConductivity : OrthotropicProperty<PhaseMaterialState>
     + MechanicalProperties : SolidMechanicalProperties
+    + IsPlasticity : PlasticityMode
     + SolidMaterialPhase(name, density, specificHeat, thermalConductivity, mechanicalProperties, initialFraction = 1)
   }
+  enum PlasticityMode {
+    None
+    Ideal
+    Hardening
+  }
   class FluidMaterialPhase {
-    + Density : IMaterialProperty<FluidMaterialState>
-    + SpecificHeat : IMaterialProperty<FluidMaterialState>
     + ThermalConductivity : IMaterialProperty<FluidMaterialState>
     + DynamicViscosity : IMaterialProperty<FluidMaterialState>
     + FluidMaterialPhase(name, density, specificHeat, thermalConductivity, dynamicViscosity, initialFraction = 1)
@@ -30,19 +38,34 @@ package "MaterialDB.MaterialProperties" {
   class SolidMechanicalProperties [[MaterialDB-SolidMaterial.mdpuml]]
 }
 package "MaterialDB.Models" {
-  abstract class PlasticityModel [[MaterialDB-SolidMaterial-1.mdpuml]]
+  class IdealGasDensity {
+    + Evaluate(in state : FluidMaterialState) : double
+  }
+  class TemperaturePressureDensity {
+    + TemperaturePressureDensity(temperatures, pressures, densities)
+    + Evaluate(in state : FluidMaterialState) : double
+  }
 }
+class "MaterialDB.Core.Table2D" as Table2D
 
-MaterialPhase <|-- SolidMaterialPhase
-MaterialPhase <|-- FluidMaterialPhase
+MaterialPhase <|-- TypedPhase
+TypedPhase <|-- SolidMaterialPhase : PhaseMaterialState
+TypedPhase <|-- FluidMaterialPhase : FluidMaterialState
 SolidMaterialPhase --> SolidMechanicalProperties
-SolidMechanicalProperties --> "0..1" PlasticityModel
+SolidMaterialPhase ..> PlasticityMode : IsPlasticity
+TypedPhase ..> IdealGasDensity : IsCompressible
+TypedPhase ..> TemperaturePressureDensity : IsCompressible
+TemperaturePressureDensity --> Table2D
 
 note bottom of MaterialPhase
-  Начальные доли задаются в фазах.
-  Текущие доли хранятся в состоянии каждой точки.
-  Основание задаётся Material.FractionBasis.
+  Начальные объёмные доли задаются в фазах.
+  Состояние каждой точки хранит текущие объёмные доли.
   Порядок соответствует Material.Phases.
+end note
+
+note bottom of TemperaturePressureDensity
+  Строки соответствуют температуре.
+  Столбцы соответствуют давлению FluidMaterialState.Pressure.
 end note
 
 legend bottom

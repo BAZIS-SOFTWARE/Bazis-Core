@@ -2,35 +2,26 @@
 hide empty members
 skinparam classAttributeIconSize 0
 
-title MaterialDB-SolidMaterial-1 — механическое состояние и модели пластичности
+title MaterialDB-SolidMaterial-1 — механическое состояние и расчёт упрочнения
 
 package "MaterialDB.Models" {
-  abstract class PlasticityModel {
-    + YieldStrength : IMaterialProperty<PhaseMaterialState>
+  class PlasticityModel {
+    + HardeningLaw : HardeningLawKind?
+    + PlasticityModel(properties : SolidMechanicalProperties)
     + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
   }
-  abstract class HardeningModel {
-    + HardeningCoefficient : IMaterialProperty<PhaseMaterialState>
-    + TensileStrength : IMaterialProperty<PhaseMaterialState>
-    + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
-    # CalculateHardening(yield, slope, tensile, eqEp) : double
-  }
-  class IdealPlasticityModel {
-    + IdealPlasticityModel(yieldStrength)
-    + EvaluateHardening(in state : MechanicalSolidMaterialState) : double
-  }
-  class LinearHardeningModel {
-    + LinearHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
-    # CalculateHardening(yield, slope, tensile, eqEp) : double
-  }
-  class ExponentialHardeningModel {
-    + ExponentialHardeningModel(yieldStrength, hardeningCoefficient, tensileStrength)
-    # CalculateHardening(yield, slope, tensile, eqEp) : double
+  enum HardeningLawKind {
+    Linear
+    Exponential
   }
 }
 
+package "MaterialDB.MaterialProperties" {
+  class SolidMechanicalProperties [[MaterialDB-SolidMaterial.mdpuml]]
+}
+
 package "MaterialDB.State" {
-  abstract class PhaseMaterialState [[MaterialDB-SolidMaterial.mdpuml]]
+  class PhaseMaterialState [[MaterialDB-SolidMaterial.mdpuml]]
   class MechanicalSolidMaterialState {
     + Strain : StrainTensor
     + Stress : StressTensor
@@ -57,10 +48,8 @@ package "MaterialDB.Core" {
   }
 }
 
-PlasticityModel <|-- IdealPlasticityModel
-PlasticityModel <|-- HardeningModel
-HardeningModel <|-- LinearHardeningModel
-HardeningModel <|-- ExponentialHardeningModel
+PlasticityModel --> SolidMechanicalProperties
+PlasticityModel ..> HardeningLawKind : HardeningLaw
 PhaseMaterialState <|-- MechanicalSolidMaterialState
 Tensor <|-- StressTensor
 Tensor <|-- StrainTensor

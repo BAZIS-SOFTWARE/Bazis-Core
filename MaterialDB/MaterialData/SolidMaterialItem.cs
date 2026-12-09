@@ -195,7 +195,7 @@ namespace MaterialDB.MaterialData
         }
 
         /// <summary>
-        /// Добавляет фазу в конец «Структуры» и колонку этой фазы, заполненную нулями,
+        /// Добавляет фазу с её объёмной долей в конец «Структуры» и колонку этой фазы, заполненную нулями,
         /// в каждую таблицу свойств с раскладкой по фазам (TemperaturePhase). Сумму долей проверяет валидатор (V10).
         /// </summary>
         /// <exception cref="ArgumentException">Фаза с таким именем уже есть.</exception>
@@ -320,6 +320,7 @@ namespace MaterialDB.MaterialData
 
             var table = new DataTable();
             table.Columns.Add("Фаза", typeof(string));
+            // Сохраняем имя столбца для совместимости с форматом .jsf.
             table.Columns.Add("Масс.доли", typeof(double));
 
             foreach (var item in phases)

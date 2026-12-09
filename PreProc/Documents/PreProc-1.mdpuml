@@ -34,7 +34,8 @@ class "DraftException" as Error {
   + DraftException(message, innerException)
 }
 class "Project: ICondData / CondData\nFrameFunction / MatData / TaskKind" as ProjectTypes <<external>>
-enum "MaterialDB: CategoryEnum" as Category <<external>>
+class "MaterialDB: SolidMaterial / PhaseReaction" as MaterialTypes <<external>>
+interface "MaterialDB: ILegacyPhaseReactionNames" as LegacyReactionNames <<external>>
 class "TcfReader" as Reader <<reference>> [[PreProc-3.mdpuml]]
 interface "ISolverInstructionWriter" as WriterApi <<reference>> [[PreProc-3.mdpuml]]
 Processor ..|> Api
@@ -42,7 +43,8 @@ Processor ..> Error
 Processor ..> Reader : чтение TCF / TSF
 Processor ..> WriterApi : формат решателя
 Api ..> ProjectTypes
-Processor ..> Category : читает Metallurgical
+Processor ..> MaterialTypes : читает имена реакций
+Processor ..> LegacyReactionNames : читает имена из старых .jsf
 legend bottom
   Полные сигнатуры и ограничения generic — PreProc-1.md.
   Члены интерфейса в классе не повторяются; событий нет.

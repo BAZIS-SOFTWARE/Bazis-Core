@@ -10,6 +10,36 @@ namespace TestProject_test.MaterialDB
         private readonly FormulaPropertyFactory _factory = new();
 
         [TestMethod]
+        [DataRow(false, "T + P", 22.0)]
+        [DataRow(true, "T + ShearRate", 25.0)]
+        public void SetPropertyFormulaRecompilesWithOriginalArguments(bool allowShearRate, string expression, double expected)
+        {
+            var property = _factory.CreateFluidProperty("T", allowShearRate);
+            var state = new FluidMaterialState { Temperature = 20.0, Pressure = 2.0, ShearRate = 5.0 };
+
+            property.SetPropertyFormula(expression);
+
+            Assert.AreEqual(expression, property.ExpressionText);
+            Assert.AreEqual(expected, property.Evaluate(state));
+        }
+
+        [TestMethod]
+        [DataRow("T + ShearRate")]
+        [DataRow("T +")]
+        [DataRow("T = 10")]
+        public void InvalidFormulaEditKeepsExistingExpressionAndEvaluation(string expression)
+        {
+            var property = _factory.CreateFluidProperty("T + P");
+            var state = new FluidMaterialState { Temperature = 20.0, Pressure = 2.0, ShearRate = 5.0 };
+
+            var exception = Assert.ThrowsException<ArgumentException>(() => property.SetPropertyFormula(expression));
+
+            Assert.AreEqual("expression", exception.ParamName);
+            Assert.AreEqual("T + P", property.ExpressionText);
+            Assert.AreEqual(22.0, property.Evaluate(state));
+        }
+
+        [TestMethod]
         [DataRow("0.5 * Math.Pow(T, 2) + 1", 9.0, 19.0)]
         [DataRow("1 / 2 + T", 4.5, 6.5)]
         [DataRow("-(T - 2) % 3", -2.0, -1.0)]

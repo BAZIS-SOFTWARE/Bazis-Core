@@ -14,8 +14,9 @@ package "MaterialDB.IO" {
 
 package "MaterialDB.MaterialProperties" {
   class "ConstantProperty<TState>" as Property {
-    ~ Value : double
+    + Value : double
     + ConstantProperty(value : double)
+    + SetConstantPropertyValue(value : double)
   }
 }
 

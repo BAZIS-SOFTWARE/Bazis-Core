@@ -3,7 +3,7 @@ using MaterialDB.State;
 
 namespace MaterialDB.Models
 {
-    public abstract class MetallurgyReaction
+    public abstract class PhaseReaction
     {
         public string Name { get; }
         public int SourcePhaseIndex { get; }
@@ -11,7 +11,7 @@ namespace MaterialDB.Models
         public double MinimumTemperature { get; }
         public double MaximumTemperature { get; }
 
-        protected MetallurgyReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures)
+        protected PhaseReaction(string name, int sourcePhaseIndex, int productPhaseIndex, double[] temperatures)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             ArgumentOutOfRangeException.ThrowIfNegative(sourcePhaseIndex);
@@ -23,7 +23,7 @@ namespace MaterialDB.Models
 
             if (temperatures.Length < 2 || !double.IsFinite(temperatures[0]) ||
                 !double.IsFinite(temperatures[^1]) || temperatures[0] >= temperatures[^1])
-                throw new ArgumentException("The reaction requires a finite, increasing temperature interval with at least two nodes.", nameof(temperatures));
+                throw new ArgumentException("The phase transition requires a finite, increasing temperature interval with at least two nodes.", nameof(temperatures));
 
             Name = name;
             SourcePhaseIndex = sourcePhaseIndex;
@@ -34,7 +34,7 @@ namespace MaterialDB.Models
 
         /// <summary>
         /// Возвращает расчётное приращение доли образующейся фазы за шаг.
-        /// Вне температурного диапазона реакции возвращает ноль.
+        /// Вне температурного диапазона перехода возвращает ноль.
         /// </summary>
         public double EvaluateIncrement(in PhaseMaterialState state, double timeStep)
         {
@@ -44,31 +44,31 @@ namespace MaterialDB.Models
 
             var temperature = state.Temperature;
             if (!double.IsFinite(temperature))
-                throw new ArgumentOutOfRangeException(nameof(state), temperature, "The reaction temperature must be finite.");
+                throw new ArgumentOutOfRangeException(nameof(state), temperature, "The phase transition temperature must be finite.");
 
             if (temperature < MinimumTemperature || temperature > MaximumTemperature)
                 return 0.0;
 
             var fractions = state.PhaseFractions.Span;
             if (SourcePhaseIndex >= fractions.Length || ProductPhaseIndex >= fractions.Length)
-                throw new ArgumentException("The material state must contain both reaction phases.", nameof(state));
+                throw new ArgumentException("The material state must contain both phases of the transition.", nameof(state));
 
             var sourceFraction = fractions[SourcePhaseIndex];
             var productFraction = fractions[ProductPhaseIndex];
             if (!double.IsFinite(sourceFraction) || sourceFraction < 0.0 || sourceFraction > 1.0 ||
                 !double.IsFinite(productFraction) || productFraction < 0.0 || productFraction > 1.0)
-                throw new ArgumentException("Reaction phase fractions must be finite and between zero and one.", nameof(state));
+                throw new ArgumentException("Phase fractions involved in the transition must be finite and between zero and one.", nameof(state));
 
-            return CalculateIncrement(in state, timeStep, sourceFraction, productFraction);
+            return CalculateIncrement(in state, timeStep);
         }
 
         /// <summary>
         /// Вычисляет приращение по модели для проверенного состояния материала.
         /// </summary>
-        protected abstract double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction);
+        protected abstract double CalculateIncrement(in PhaseMaterialState state, double timeStep);
     }
 
-    public sealed class KostinenReaction : MetallurgyReaction
+    public sealed class KostinenReaction : PhaseReaction
     {
         private readonly Table1D _targetFraction;
 
@@ -86,15 +86,16 @@ namespace MaterialDB.Models
         /// <summary>
         /// Возвращает разность целевой и текущей долей образующейся фазы.
         /// </summary>
-        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction)
+        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep)
         {
             var temperature = state.Temperature;
             var targetFraction = _targetFraction.Evaluate(temperature);
+            var productFraction = state.PhaseFractions.Span[ProductPhaseIndex];
             return targetFraction - productFraction;
         }
     }
 
-    public sealed class AvramiReaction : MetallurgyReaction
+    public sealed class AvramiReaction : PhaseReaction
     {
         private readonly Table2D _timeToFraction;
         private readonly double _firstFractionLevel;
@@ -121,10 +122,12 @@ namespace MaterialDB.Models
         }
 
         /// <summary>
-        /// Вычисляет скорость образования фазы по двум опорным уровням и умножает её на шаг.
+        /// Вычисляет приращение по двум опорным уровням и учитывает начальную долю продукта.
         /// </summary>
-        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep, double sourceFraction, double productFraction)
+        protected override double CalculateIncrement(in PhaseMaterialState state, double timeStep)
         {
+            var fractions = state.PhaseFractions.Span;
+            var sourceFraction = fractions[SourcePhaseIndex];
             if (timeStep == 0.0 || sourceFraction == 0.0)
                 return 0.0;
 
@@ -141,11 +144,23 @@ namespace MaterialDB.Models
             if (!double.IsFinite(coefficient) || coefficient == 0.0)
                 return 0.0;
 
+            var productFraction = fractions[ProductPhaseIndex];
+            var initialIncrement = 0.0;
+            if (productFraction == 0.0)
+            {
+                if (sourceFraction <= _firstFractionLevel)
+                    return 0.0;
+
+                initialIncrement = _firstFractionLevel;
+                productFraction = initialIncrement;
+                sourceFraction -= initialIncrement;
+            }
+
             var transformedFraction = productFraction / (sourceFraction + productFraction);
             var equivalentTimePower = -Math.Log(1.0 - transformedFraction) / coefficient;
             var rate = sourceFraction * coefficient * exponent * Math.Pow(equivalentTimePower, (exponent - 1.0) / exponent);
             var increment = rate * timeStep;
-            return double.IsFinite(increment) ? increment : 0.0;
+            return initialIncrement + (double.IsFinite(increment) ? increment : 0.0);
         }
     }
 }

@@ -1,4 +1,3 @@
-using MaterialDB.Models;
 using MaterialDB.State;
 
 namespace MaterialDB.MaterialProperties
@@ -8,26 +7,34 @@ namespace MaterialDB.MaterialProperties
         public OrthotropicProperty<PhaseMaterialState> YoungModulus { get; }
         public IMaterialProperty<PhaseMaterialState> PoissonRatio { get; }
         public OrthotropicProperty<PhaseMaterialState> ThermalExpansion { get; }
-        public PlasticityModel? Plasticity { get; }
+
+        public IMaterialProperty<PhaseMaterialState>? YieldStrength { get; private set; }
+        public IMaterialProperty<PhaseMaterialState>? TensileStrength { get; private set; }
+        public IMaterialProperty<PhaseMaterialState>? HardeningCoefficient { get; private set; }
 
         /// <summary>
-        /// Задаёт упругие свойства и при необходимости модель пластичности.
+        /// Задаёт упругие свойства и при необходимости предел текучести.
         /// </summary>
-        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, PlasticityModel? plasticity = null)
+        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, IMaterialProperty<PhaseMaterialState>? yieldStrength = null)
         {
             YoungModulus = youngModulus ?? throw new ArgumentNullException(nameof(youngModulus));
             PoissonRatio = poissonRatio ?? throw new ArgumentNullException(nameof(poissonRatio));
             ThermalExpansion = thermalExpansion ?? throw new ArgumentNullException(nameof(thermalExpansion));
-            Plasticity = plasticity;
+            YieldStrength = yieldStrength;
         }
 
         /// <summary>
-        /// Задаёт упругие свойства и создаёт модель идеальной пластичности
-        /// по свойству предела текучести.
+        /// Проверяет и заменяет набор свойств пластичности фазы.
         /// </summary>
-        public SolidMechanicalProperties(OrthotropicProperty<PhaseMaterialState> youngModulus, IMaterialProperty<PhaseMaterialState> poissonRatio, OrthotropicProperty<PhaseMaterialState> thermalExpansion, IMaterialProperty<PhaseMaterialState> yieldStrength)
-            : this(youngModulus, poissonRatio, thermalExpansion, new IdealPlasticityModel(yieldStrength))
+        public void SetPlasticity(IMaterialProperty<PhaseMaterialState>? yieldStrength, IMaterialProperty<PhaseMaterialState>? tensileStrength = null, IMaterialProperty<PhaseMaterialState>? hardeningCoefficient = null)
         {
+            var hasHardening = tensileStrength is not null || hardeningCoefficient is not null;
+            if (hasHardening && (yieldStrength is null || tensileStrength is null || hardeningCoefficient is null))
+                throw new ArgumentException("Hardening requires yield strength, tensile strength, and a hardening coefficient.");
+
+            YieldStrength = yieldStrength;
+            TensileStrength = tensileStrength;
+            HardeningCoefficient = hardeningCoefficient;
         }
     }
 }

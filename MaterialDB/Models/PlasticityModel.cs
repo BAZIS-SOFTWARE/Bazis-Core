@@ -1,94 +1,85 @@
 using MaterialDB.MaterialProperties;
-using MaterialDB.Core;
 using MaterialDB.State;
 
 namespace MaterialDB.Models
 {
-    public abstract class PlasticityModel
+    public enum HardeningLawKind
     {
-        public IMaterialProperty<PhaseMaterialState> YieldStrength { get; }
+        Linear,
+        Exponential
+    }
 
-        protected PlasticityModel(IMaterialProperty<PhaseMaterialState> yieldStrength)
+    public sealed class PlasticityModel
+    {
+        private readonly SolidMechanicalProperties _properties;
+        private HardeningLawKind? _hardeningLaw;
+
+        public HardeningLawKind? HardeningLaw
         {
-            YieldStrength = yieldStrength ?? throw new ArgumentNullException(nameof(yieldStrength));
+            get => _hardeningLaw;
+            set
+            {
+                if (value is not null)
+                {
+                    if (value is not (HardeningLawKind.Linear or HardeningLawKind.Exponential))
+                        throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown hardening law.");
+
+                    if (_properties.YieldStrength is null)
+                        throw new ArgumentException("The hardening law requires YieldStrength.", nameof(value));
+
+                    if (_properties.TensileStrength is null || _properties.HardeningCoefficient is null)
+                        throw new ArgumentException("The hardening law requires TensileStrength and HardeningCoefficient.", nameof(value));
+                }
+
+                _hardeningLaw = value;
+            }
+        }
+
+        /// <summary>
+        /// Связывает расчёт упрочнения с механическими свойствами фазы.
+        /// </summary>
+        public PlasticityModel(SolidMechanicalProperties properties)
+        {
+            _properties = properties ?? throw new ArgumentNullException(nameof(properties));
         }
 
         /// <summary>
         /// Возвращает добавку к начальному пределу текучести.
         /// </summary>
-        public abstract double EvaluateHardening(in MechanicalSolidMaterialState state);
-    }
-
-    internal sealed class IdealPlasticityModel : PlasticityModel
-    {
-        public IdealPlasticityModel(IMaterialProperty<PhaseMaterialState> yieldStrength)
-            : base(yieldStrength)
+        public double EvaluateHardening(in MechanicalSolidMaterialState state)
         {
-        }
+            var law = _hardeningLaw;
+            var coefficientProperty = _properties.HardeningCoefficient;
+            if (law is null)
+            {
+                if (coefficientProperty is not null)
+                    throw new InvalidOperationException("Select a hardening law before evaluating hardening.");
 
-        public override double EvaluateHardening(in MechanicalSolidMaterialState state) => 0.0;
-    }
+                return 0.0;
+            }
 
-    internal abstract class HardeningModel : PlasticityModel
-    {
-        public IMaterialProperty<PhaseMaterialState> HardeningCoefficient { get; }
-        public IMaterialProperty<PhaseMaterialState> TensileStrength { get; }
+            var yieldProperty = _properties.YieldStrength;
+            var tensileProperty = _properties.TensileStrength;
+            if (yieldProperty is null || tensileProperty is null || coefficientProperty is null)
+                throw new InvalidOperationException("The hardening law requires YieldStrength, TensileStrength, and HardeningCoefficient.");
 
-        protected HardeningModel(IMaterialProperty<PhaseMaterialState> yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
-            : base(yieldStrength)
-        {
-            HardeningCoefficient = hardeningCoefficient ?? throw new ArgumentNullException(nameof(hardeningCoefficient));
-            TensileStrength = tensileStrength ?? throw new ArgumentNullException(nameof(tensileStrength));
-        }
-
-        public sealed override double EvaluateHardening(in MechanicalSolidMaterialState state)
-        {
             ArgumentNullException.ThrowIfNull(state);
+            var yieldStrength = yieldProperty.Evaluate(state);
+            var coefficient = coefficientProperty.Evaluate(state);
+            var tensileStrength = tensileProperty.Evaluate(state);
+            var plasticStrain = state.CumulativePlasticStrain;
+            var maxStressIncrement = tensileStrength - yieldStrength;
 
-            var yield = YieldStrength.Evaluate(state);
-            var slope = HardeningCoefficient.Evaluate(state);
-            var tensile = TensileStrength.Evaluate(state);
+            // Для экспоненциального закона коэффициент задаётся в обратных единицах деформации.
+            if (law == HardeningLawKind.Exponential)
+                return maxStressIncrement * (1.0 - Math.Exp(-coefficient * plasticStrain));
 
-            return CalculateHardening(yield, slope, tensile, state.CumulativePlasticStrain);
-        }
-
-        protected abstract double CalculateHardening(double yield, double slope, double tensile, double eqEp);
-    }
-
-    internal sealed class LinearHardeningModel : HardeningModel
-    {
-        public LinearHardeningModel(IMaterialProperty<PhaseMaterialState> yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
-            : base(yieldStrength, hardeningCoefficient, tensileStrength)
-        {
-        }
-
-        /// <summary>
-        /// Коэффициент упрочнения slope задаётся в единицах деформации на единицу напряжения.
-        /// </summary>
-        protected override double CalculateHardening(double yield, double slope, double tensile, double eqEp)
-        {
-            var maxEqStress = tensile - yield;
-            var maxEqStrain = maxEqStress * slope;
-            if (maxEqStrain == 0.0)
+            // Для линейного закона коэффициент задаётся в единицах деформации на единицу напряжения.
+            var maxPlasticStrain = maxStressIncrement * coefficient;
+            if (maxPlasticStrain == 0.0)
                 throw new InvalidOperationException("Linear hardening requires a nonzero maximum equivalent plastic strain.");
 
-            return maxEqStress * eqEp / maxEqStrain;
-        }
-    }
-
-    internal sealed class ExponentialHardeningModel : HardeningModel
-    {
-        public ExponentialHardeningModel(IMaterialProperty<PhaseMaterialState> yieldStrength, IMaterialProperty<PhaseMaterialState> hardeningCoefficient, IMaterialProperty<PhaseMaterialState> tensileStrength)
-            : base(yieldStrength, hardeningCoefficient, tensileStrength)
-        {
-        }
-
-        /// <summary>
-        /// Коэффициент упрочнения slope задаётся в обратных единицах деформации.
-        /// </summary>
-        protected override double CalculateHardening(double yield, double slope, double tensile, double eqEp)
-        {
-            return (tensile - yield) * (1.0 - Math.Exp(-slope * eqEp));
+            return maxStressIncrement * plasticStrain / maxPlasticStrain;
         }
     }
 }

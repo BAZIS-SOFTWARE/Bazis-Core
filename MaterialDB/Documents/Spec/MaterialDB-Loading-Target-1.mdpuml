@@ -20,6 +20,8 @@ package "MaterialDB.Core" {
     ~ Temperatures : ReadOnlySpan<double>
     ~ this[temperatureIndex : int] : double
     + Table1D(temperatures : double[], values : double[])
+    ~ GetPropertyTableValue(temperature : double) : double
+    ~ SetPropertyTableValue(temperature : double, value : double)
     + Evaluate(temperature : double) : double
   }
 }

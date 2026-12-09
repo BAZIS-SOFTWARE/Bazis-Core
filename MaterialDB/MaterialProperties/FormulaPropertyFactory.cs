@@ -25,13 +25,13 @@ namespace MaterialDB.MaterialProperties
             if (allowShearRate)
                 arguments.Add("ShearRate", state => state.ShearRate);
 
-            return Compile(expression, arguments);
+            return new CompiledFormulaProperty<FluidMaterialState>(expression, text => Compile(text, arguments));
         }
 
         /// <summary>
         /// Проверяет формулу и связывает использованные параметры с состоянием точки.
         /// </summary>
-        private CompiledFormulaProperty<TState> Compile<TState>(string expression, Dictionary<string, Expression<Func<TState, double?>>> arguments) where TState : IMaterialState
+        private Func<TState, double> Compile<TState>(string expression, Dictionary<string, Expression<Func<TState, double?>>> arguments) where TState : IMaterialState
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(expression);
 
@@ -82,8 +82,7 @@ namespace MaterialDB.MaterialProperties
             body.Add(parsed.Expression);
             var block = Expression.Block(variables, body);
             var evaluate = Expression.Lambda<Func<TState, double>>(block, state);
-            var compiled = evaluate.Compile();
-            return new CompiledFormulaProperty<TState>(expression, compiled);
+            return evaluate.Compile();
         }
 
         private sealed class FormulaExpressionValidator : ExpressionVisitor

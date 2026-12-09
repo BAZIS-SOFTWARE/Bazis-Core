@@ -1,5 +1,9 @@
 using MaterialDB.MaterialData;
 using MaterialDB.IO;
+using MaterialDB.MaterialProperties;
+using MaterialDB.Materials;
+using MaterialDB.Models;
+using MaterialDB.State;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Model.GroupsData;
 using Model.Interfaces;
@@ -41,18 +45,17 @@ namespace TestProject_test.PreProc
         /// Препроцессор использует активный материал и движение источника на каждом интервале.
         /// </summary>
         [DataTestMethod]
-        [DataRow(false, 1f)]
-        [DataRow(true, 2f)]
-        public void CalcCompDataV2_UsesActiveMaterialsAndSourceStep(bool moving, float expectedMaxStep)
+        [DataRow(false, 1f, false)]
+        [DataRow(true, 2f, false)]
+        [DataRow(false, 1f, true)]
+        public void CalcCompDataV2_UsesActiveMaterialsAndSourceStep(bool moving, float expectedMaxStep, bool usePhaseReaction)
         {
             var group = new Group("material-group", ObjType.Узел);
             var firstMaterial = new SolidMaterialItem("first");
+            firstMaterial[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+            firstMaterial[CategoryEnum.Mechanical]["Предел текучести"].DataTable.Rows.Add(20.0, 200.0);
 #pragma warning disable CS0618 // PropertyItem/FunctionItem устарели до MaterialDB 2.0.0; тест использует их как хранилище
             firstMaterial[CategoryEnum.Metallurgical].PropertyData.Add("Нагрев", new PropertyItem("Нагрев", "", "", "", new DataTable()));
-#pragma warning restore CS0618
-            var secondMaterial = new SolidMaterialItem("second");
-#pragma warning disable CS0618 // PropertyItem/FunctionItem устарели до MaterialDB 2.0.0; тест использует их как хранилище
-            secondMaterial[CategoryEnum.Metallurgical].PropertyData.Add("Охлаждение", new PropertyItem("Охлаждение", "", "", "", new DataTable()));
 #pragma warning restore CS0618
 
             var heat = new HeatData(group, 0f, 4f)
@@ -62,7 +65,28 @@ namespace TestProject_test.PreProc
             };
             var importer = new LegacyMaterialImporter();
             var firstSolid = importer.Import(firstMaterial);
-            var secondSolid = importer.Import(secondMaterial);
+            Material secondSolid;
+            if (usePhaseReaction)
+            {
+                var property = new ConstantProperty<PhaseMaterialState>(1.0);
+                var orthotropic = new OrthotropicProperty<PhaseMaterialState>(property, property, property);
+                var mechanical = new SolidMechanicalProperties(orthotropic, property, orthotropic, property);
+                var source = new SolidMaterialPhase("source", property, property, orthotropic, mechanical, 0.5);
+                var product = new SolidMaterialPhase("product", property, property, orthotropic, mechanical, 0.5);
+                var reaction = new KostinenReaction("Охлаждение", 0, 1, [20.0, 30.0], [0.2, 0.8]);
+                secondSolid = new MetalicMaterial("second", [source, product], [reaction]);
+            }
+            else
+            {
+                var secondMaterial = new SolidMaterialItem("second");
+                secondMaterial[CategoryEnum.Mechanical]["Предел текучести"].DataTable.Rows.Add(20.0, 200.0);
+#pragma warning disable CS0618 // Тест использует свойство старого формата .jsf.
+                var process = new PropertyItem("Охлаждение", "", "", "", new DataTable());
+#pragma warning restore CS0618
+                secondMaterial[CategoryEnum.Metallurgical].PropertyData.Add("Охлаждение", process);
+                secondSolid = importer.Import(secondMaterial);
+            }
+
             var conditions = new ICondData[]
             {
                 new MatData(firstSolid, group, 0f, 4f),
@@ -95,7 +119,9 @@ namespace TestProject_test.PreProc
         {
             var group = new Group("material-group", ObjType.Узел);
             var importer = new LegacyMaterialImporter();
-            var material = importer.Import(new SolidMaterialItem("material"));
+            var legacyMaterial = new SolidMaterialItem("material");
+            legacyMaterial[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+            var material = importer.Import(legacyMaterial);
             var heat = new HeatData(group, 0f, 4f)
             {
                 Function = new SPH { Width = 12 },
@@ -136,7 +162,9 @@ namespace TestProject_test.PreProc
         {
             var group = new Group("material-group", ObjType.Узел);
             var importer = new LegacyMaterialImporter();
-            var material = importer.Import(new SolidMaterialItem("material"));
+            var legacyMaterial = new SolidMaterialItem("material");
+            legacyMaterial[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+            var material = importer.Import(legacyMaterial);
             var movingHeat = new HeatData(group, 0f, 2f)
             {
                 Function = new SPH { Width = 12 },

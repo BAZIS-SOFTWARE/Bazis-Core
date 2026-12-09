@@ -106,8 +106,15 @@ namespace TestProject_test.Project
             controller.Create("materials.bpf2");
 
             var importer = new LegacyMaterialImporter();
-            var steel = importer.Import(new SolidMaterialItem("Old steel"));
-            var copper = importer.Import(new SolidMaterialItem("Old copper"));
+            var legacySteel = new SolidMaterialItem("Old steel");
+            var legacyCopper = new SolidMaterialItem("Old copper");
+            var replacementSteel = new SolidMaterialItem("New steel");
+            var replacementCopper = new SolidMaterialItem("New copper");
+            foreach (var item in new[] { legacySteel, legacyCopper, replacementSteel, replacementCopper })
+                item[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+
+            var steel = importer.Import(legacySteel);
+            var copper = importer.Import(legacyCopper);
             var oldMaterials = new Dictionary<string, Material>
             {
                 ["steel"] = steel,
@@ -129,8 +136,8 @@ namespace TestProject_test.Project
             foreach (var condition in conditions)
                 controller.AddTaskData(condition);
 
-            var newSteel = importer.Import(new SolidMaterialItem("New steel"));
-            var newCopper = importer.Import(new SolidMaterialItem("New copper"));
+            var newSteel = importer.Import(replacementSteel);
+            var newCopper = importer.Import(replacementCopper);
             var newMaterials = new Dictionary<string, Material> { ["steel"] = newSteel };
             if (includeCopper)
                 newMaterials.Add("copper", newCopper);
@@ -192,7 +199,9 @@ namespace TestProject_test.Project
             controller.AddTaskData(new LoadData(group, 0, 1));
 
             var importer = new LegacyMaterialImporter();
-            var material = importer.Import(new SolidMaterialItem("Steel"));
+            var legacyMaterial = new SolidMaterialItem("Steel");
+            legacyMaterial[CategoryEnum.General].PropertyData.Remove("Кристаллизация");
+            var material = importer.Import(legacyMaterial);
             var materials = new Dictionary<string, Material> { ["steel"] = material };
             var catalog = new MaterialCatalog("materials.jsf", materials);
 

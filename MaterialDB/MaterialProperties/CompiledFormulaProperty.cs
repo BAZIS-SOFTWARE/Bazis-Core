@@ -3,21 +3,35 @@ using MaterialDB.State;
 namespace MaterialDB.MaterialProperties
 {
     /// <summary>
-    /// Вычисляет скалярное свойство по формуле, скомпилированной при создании.
+    /// Вычисляет скалярное свойство по скомпилированной формуле.
     /// </summary>
     public sealed class CompiledFormulaProperty<TState> : IMaterialProperty<TState> where TState : IMaterialState
     {
-        private readonly Func<TState, double> _evaluate;
+        private sealed record Formula(string Text, Func<TState, double> Evaluate);
 
-        public string ExpressionText { get; }
+        private readonly Func<string, Func<TState, double>> _compile;
+        private Formula _formula;
+
+        public string ExpressionText => Volatile.Read(ref _formula).Text;
 
         /// <summary>
-        /// Сохраняет исходный текст выражения и его скомпилированный делегат.
+        /// Компилирует начальное выражение и сохраняет правила компиляции для следующих правок.
         /// </summary>
-        internal CompiledFormulaProperty(string expressionText, Func<TState, double> evaluate)
+        internal CompiledFormulaProperty(string expressionText, Func<string, Func<TState, double>> compile)
         {
-            ExpressionText = expressionText;
-            _evaluate = evaluate;
+            _compile = compile;
+            var evaluate = _compile(expressionText);
+            _formula = new Formula(expressionText, evaluate);
+        }
+
+        /// <summary>
+        /// Проверяет и компилирует новое выражение перед заменой текущей формулы.
+        /// </summary>
+        public void SetPropertyFormula(string expression)
+        {
+            var evaluate = _compile(expression);
+            var replacement = new Formula(expression, evaluate);
+            Volatile.Write(ref _formula, replacement);
         }
 
         /// <summary>
@@ -27,9 +41,10 @@ namespace MaterialDB.MaterialProperties
         {
             ArgumentNullException.ThrowIfNull(state);
 
-            var value = _evaluate(state);
+            var formula = Volatile.Read(ref _formula);
+            var value = formula.Evaluate(state);
             if (!double.IsFinite(value))
-                throw new ArithmeticException($"Formula '{ExpressionText}' returned a non-finite value.");
+                throw new ArithmeticException($"Formula '{formula.Text}' returned a non-finite value.");
 
             return value;
         }
