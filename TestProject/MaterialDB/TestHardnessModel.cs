@@ -22,7 +22,7 @@ namespace TestProject_test.MaterialDB
                 [ChemElement.Mo] = contents[5],
                 [ChemElement.Ti] = contents[6]
             };
-            var model = new HardnessModel(composition, fractions.Length);
+            var model = new HardnessModel(composition);
             var state = new TestMetallState(0.0, fractions);
 
             Assert.AreEqual(expected, model.Evaluate(state), 1e-5);
@@ -32,9 +32,10 @@ namespace TestProject_test.MaterialDB
         public void ConfigureAppliesEditedIndicesAndSkipsUnassignedPhases()
         {
             var composition = new Dictionary<ChemElement, float>();
-            var model = new HardnessModel(composition, 6);
+            var model = new HardnessModel(composition);
             var state = new TestMetallState(0.0, 0.0, 0.0, 0.0, 0.5, 0.25, 0.25);
             var indices = model.PhaseIndices;
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, indices);
             indices[3] = 5;
 
             Assert.AreEqual(168.5, model.Evaluate(state), 1e-10);
@@ -47,27 +48,30 @@ namespace TestProject_test.MaterialDB
         }
 
         [TestMethod]
-        [DataRow(0)]
-        [DataRow(4)]
-        public void ConstructorRequiresAtLeastFivePhases(int phaseCount)
+        [DataRow(5)]
+        [DataRow(8)]
+        public void EvaluateRejectsConfiguredIndexOutsideTheState(int missingIndex)
         {
             var composition = new Dictionary<ChemElement, float>();
+            var model = new HardnessModel(composition);
+            var state = new TestMetallState(0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+            model.Configure([0, 1, 2, 3, missingIndex]);
 
-            var exception = Assert.ThrowsException<ArgumentOutOfRangeException>(() => new HardnessModel(composition, phaseCount));
+            var exception = Assert.ThrowsException<ArgumentException>(() => model.Evaluate(state));
 
-            Assert.AreEqual("phaseCount", exception.ParamName);
+            Assert.AreEqual("state", exception.ParamName);
+            StringAssert.Contains(exception.Message, "all phases referenced");
         }
 
         [TestMethod]
         [DataRow(new int[] { 5, 1, 2, 3, -1 })]
         [DataRow(new int[] { 5, 1, 2, 3, 1 })]
-        [DataRow(new int[] { 5, 1, 2, 3, 6 })]
         [DataRow(new int[] { 5, 1, 2, 3 })]
         [DataRow(new int[] { 5, 1, 2, 3, 4, 0 })]
         public void ConfigureRejectsInvalidIndicesWithoutChangingAssignments(int[] indices)
         {
             var composition = new Dictionary<ChemElement, float>();
-            var model = new HardnessModel(composition, 6);
+            var model = new HardnessModel(composition);
             var expectedIndices = model.PhaseIndices;
 
             var exception = Assert.ThrowsException<ArgumentException>(() => model.Configure(indices));
@@ -83,7 +87,7 @@ namespace TestProject_test.MaterialDB
         public void EvaluateRejectsInvalidPhaseFractions(double[] fractions, string expectedMessage)
         {
             var composition = new Dictionary<ChemElement, float>();
-            var model = new HardnessModel(composition, 5);
+            var model = new HardnessModel(composition);
             var state = new TestMetallState(0.0, fractions);
 
             var exception = Assert.ThrowsException<ArgumentException>(() => model.Evaluate(state));

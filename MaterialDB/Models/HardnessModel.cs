@@ -8,12 +8,10 @@ namespace MaterialDB.Models
     /// </summary>
     public sealed class HardnessModel
     {
-        private const int RequiredPhaseCount = 5;
         private const double AusteniteHardness = 150.0;
 
-        private readonly int _phaseCount;
         private readonly double[] _phaseHardness;
-        private volatile int[] _phaseIndices = [0, 1, 2, 3, 4];
+        private volatile int[] _phaseIndices;
 
         /// <summary>
         /// Возвращает копию индексов феррита, перлита, бейнита, мартенсита и аустенита в этом порядке.
@@ -24,13 +22,9 @@ namespace MaterialDB.Models
         /// Вычисляет твердости фаз по содержанию элементов в массовых процентах и назначает первые пять фаз материала.
         /// Отсутствующий в составе элемент считается нулевым.
         /// </summary>
-        public HardnessModel(IReadOnlyDictionary<ChemElement, float> chemicalComposition, int phaseCount)
+        public HardnessModel(IReadOnlyDictionary<ChemElement, float> chemicalComposition)
         {
             ArgumentNullException.ThrowIfNull(chemicalComposition);
-            if (phaseCount < RequiredPhaseCount)
-                throw new ArgumentOutOfRangeException(nameof(phaseCount), "The Kurkin model requires at least five material phases.");
-
-            _phaseCount = phaseCount;
 
             var carbon = chemicalComposition.GetValueOrDefault(ChemElement.C);
             var manganese = chemicalComposition.GetValueOrDefault(ChemElement.Mn);
@@ -53,23 +47,25 @@ namespace MaterialDB.Models
                 + 24.0 * molybdenum + 8.0 * tungsten;
 
             _phaseHardness = [ferriteAndPerliteHardness, ferriteAndPerliteHardness, bainiteHardness, martensiteHardness, AusteniteHardness];
+            _phaseIndices = Enumerable.Range(0, _phaseHardness.Length).ToArray();
         }
 
         /// <summary>
-        /// Проверяет и сохраняет копию индексов феррита, перлита, бейнита, мартенсита и аустенита в этом порядке.
+        /// Сохраняет копию различных неотрицательных индексов феррита, перлита, бейнита, мартенсита и аустенита.
+        /// Наличие фаз с этими индексами проверяется при расчёте.
         /// </summary>
         public void Configure(int[] phaseIndices)
         {
             ArgumentNullException.ThrowIfNull(phaseIndices);
-            if (phaseIndices.Length != RequiredPhaseCount)
+            if (phaseIndices.Length != _phaseHardness.Length)
                 throw new ArgumentException("Exactly five phase indices are required.", nameof(phaseIndices));
 
             var indices = phaseIndices.ToArray();
             var assigned = new HashSet<int>();
             foreach (var index in indices)
             {
-                if (index < 0 || index >= _phaseCount || !assigned.Add(index))
-                    throw new ArgumentException("The five phase indices must be valid and distinct.", nameof(phaseIndices));
+                if (index < 0 || !assigned.Add(index))
+                    throw new ArgumentException("Phase indices must be nonnegative and distinct.", nameof(phaseIndices));
             }
 
             _phaseIndices = indices;
